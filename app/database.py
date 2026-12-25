@@ -28,6 +28,11 @@ def migrar_schema_sqlite(engine):
         "numero": "VARCHAR(20)",
         "bairro": "VARCHAR(100)",
         "cep": "VARCHAR(20)",
+        "hora_entrada": "VARCHAR(10) DEFAULT '08:00'",
+        "hora_saida": "VARCHAR(10) DEFAULT '17:00'",
+        "total_horas": "FLOAT DEFAULT 8.0",
+        "valor_hora_base": "FLOAT DEFAULT 18.75",
+        "taxa_cancelamento": "FLOAT DEFAULT 0.0",
     }
 
     try:

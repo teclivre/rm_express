@@ -84,11 +84,16 @@ class Vaga(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
     aceito_em: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
-    # Campos de Precificação Dinâmica
+    # Campos de Precificação Dinâmica e Horários por Hora
     valor_base: Mapped[float] = mapped_column(Float, default=150.00)
     multiplicador_dinamico: Mapped[float] = mapped_column(Float, default=1.0)
     valor_final: Mapped[float] = mapped_column(Float, default=150.00)
     preco_calculado_em: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    hora_entrada: Mapped[Optional[str]] = mapped_column(String(10), default="08:00")
+    hora_saida: Mapped[Optional[str]] = mapped_column(String(10), default="17:00")
+    total_horas: Mapped[float] = mapped_column(Float, default=8.0)
+    valor_hora_base: Mapped[float] = mapped_column(Float, default=18.75)
+    taxa_cancelamento: Mapped[float] = mapped_column(Float, default=0.0)
 
     empresa: Mapped["Empresa"] = relationship(back_populates="vagas")
     profissional: Mapped[Optional["Profissional"]] = relationship()

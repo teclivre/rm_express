@@ -11,7 +11,7 @@ from app.schemas import VagaOut
 from app.dependencies import get_current_empresa_required, registrar_auditoria
 from app.services.precificacao import calcular_valor_diaria
 
-router = APIRouter(prefix="/empresas", tags=["Empresas"])
+router = APIRouter(tags=["Empresas"])
 templates = Jinja2Templates(directory="app/templates")
 
 
@@ -251,6 +251,30 @@ def salvar_edicao_vaga(
     )
 
 
+from datetime import date, datetime, timedelta
+from typing import Optional
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import Empresa, Vaga, Usuario
+from app.schemas import VagaOut
+from app.dependencies import get_current_empresa_required, registrar_auditoria
+from app.services.precificacao import calcular_valor_diaria
+
+router = APIRouter(prefix="/empresas", tags=["Empresas"])
+templates = Jinja2Templates(directory="app/templates")
+
+def get_taxa_cancelamento(vaga: Vaga) -> float:
+    tempo_criacao = vaga.criado_em
+    tempo_atual = datetime.now()
+    diferenca = tempo_atual - tempo_criacao
+    if diferenca <= timedelta(minutes=30):
+        return 0.0
+    return round(vaga.valor_final * 0.15, 2) # 15% de taxa após 30min
+
 @router.post("/vagas/{vaga_id}/excluir")
 def excluir_vaga(
     vaga_id: int,
@@ -258,20 +282,22 @@ def excluir_vaga(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_empresa_required),
 ):
-    """Exclui/cancela uma vaga aberta e atualiza as tabelas."""
-    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first() or db.query(Empresa).first()
+    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
     vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.empresa_id == empresa.id).first()
+    
     if not vaga:
         raise HTTPException(status_code=404, detail="Vaga não encontrada.")
+    
+    if vaga.status != "aberta":
+        raise HTTPException(status_code=400, detail="Vaga não pode ser excluída neste status.")
 
-    if vaga.status != "aberta" or vaga.profissional_id:
-        raise HTTPException(status_code=400, detail="Diárias já alocadas não podem ser excluídas diretamente.")
-
-    db.delete(vaga)
+    taxa = get_taxa_cancelamento(vaga)
+    vaga.status = "cancelada"
+    vaga.taxa_cancelamento = taxa
+    
     db.commit()
-
-    registrar_auditoria(db, usuario.id, "EXCLUIR_VAGA", "Vaga", vaga_id, f"Vaga #{vaga_id} cancelada/excluída por {usuario.email}")
-
+    registrar_auditoria(db, usuario.id, "CANCELAR_VAGA", "Vaga", vaga.id, f"Vaga cancelada. Taxa: R$ {taxa}")
+    
     vagas = db.query(Vaga).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
     return templates.TemplateResponse(
         request=request,

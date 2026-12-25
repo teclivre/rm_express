@@ -36,7 +36,7 @@
           id="select-funcao"
           class="input-modern"
           hx-post="/empresas/vagas/cotar"
-          hx-include="[name='data_vaga'], [name='local']"
+          hx-include="[name='data_vaga'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
           hx-target="#cotacao-preview"
           hx-trigger="change"
         >
@@ -51,24 +51,51 @@
       <!-- Autocomplete de Endereço em tempo real -->
       {% include "partials/endereco_autocomplete.html" %}
 
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-1.5">Data da Diária</label>
+        <input
+          type="date"
+          name="data_vaga"
+          id="input-data"
+          class="input-modern"
+          hx-post="/empresas/vagas/cotar"
+          hx-include="[name='titulo'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
+          hx-target="#cotacao-preview"
+          hx-trigger="change"
+          required
+        />
+      </div>
+
       <div class="grid grid-cols-2 gap-4">
         <div>
-          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Data</label>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Hora Entrada</label>
           <input
-            type="date"
-            name="data_vaga"
-            id="input-data"
+            type="time"
+            name="hora_entrada"
+            id="input-hora-entrada"
+            value="08:00"
             class="input-modern"
             hx-post="/empresas/vagas/cotar"
-            hx-include="[name='titulo'], [name='local']"
+            hx-include="[name='titulo'], [name='local'], [name='data_vaga'], [name='hora_saida']"
             hx-target="#cotacao-preview"
             hx-trigger="change"
             required
           />
         </div>
         <div>
-          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Horário</label>
-          <input type="time" name="horario" class="input-modern" required />
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Hora Saída</label>
+          <input
+            type="time"
+            name="hora_saida"
+            id="input-hora-saida"
+            value="17:00"
+            class="input-modern"
+            hx-post="/empresas/vagas/cotar"
+            hx-include="[name='titulo'], [name='local'], [name='data_vaga'], [name='hora_entrada']"
+            hx-target="#cotacao-preview"
+            hx-trigger="change"
+            required
+          />
         </div>
       </div>
 
@@ -107,9 +134,11 @@
     const funcao = document.getElementById("select-funcao")?.value;
     const dataVaga = document.getElementById("input-data")?.value;
     const local = document.getElementById("input-endereco")?.value;
+    const hEntrada = document.getElementById("input-hora-entrada")?.value || "08:00";
+    const hSaida = document.getElementById("input-hora-saida")?.value || "17:00";
     if (funcao && dataVaga) {
       htmx.ajax("POST", "/empresas/vagas/cotar", {
-        values: { titulo: funcao, data_vaga: dataVaga, local: local },
+        values: { titulo: funcao, data_vaga: dataVaga, local: local, hora_entrada: hEntrada, hora_saida: hSaida },
         target: "#cotacao-preview",
         swap: "innerHTML"
       });
