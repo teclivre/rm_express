@@ -1,75 +1,197 @@
-{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B5780" />
+  <meta name="description" content="RM Express - Marketplace B2B de Mão de Obra Sob Demanda" />
+  <title>Entrar - RM Express</title>
 
-{% block title %}Entrar - RM Express{% endblock %}
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png" />
 
-{% block content %}
-<div class="max-w-md mx-auto px-4 py-8">
-  <div class="card mx-auto">
-    <div class="text-center mb-8">
-      <div class="w-12 h-12 rounded-lg bg-indigo-600 flex items-center justify-center mx-auto mb-4 text-white font-bold shadow-lg shadow-indigo-200">RM</div>
-      <h2 class="text-2xl font-bold text-slate-900">Bem-vindo ao RM Express</h2>
-      <p class="text-slate-600 mt-2">Marketplace de mão de obra sob demanda</p>
-    </div>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ["Inter", "sans-serif"] },
+          colors: {
+            brand: { DEFAULT: "#0B5780", dark: "#09476b" },
+            accent: { DEFAULT: "#F39200", hover: "#d98200" },
+          },
+        },
+      },
+    };
+  </script>
 
-    <div class="flex border-b border-slate-200 mb-6">
-      <button id="tab-empresa" onclick="switchTab('empresa')" class="flex-1 py-3 px-4 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600 bg-indigo-50">Sou Empresa</button>
-      <button id="tab-profissional" onclick="switchTab('profissional')" class="flex-1 py-3 px-4 text-sm font-semibold text-slate-500 hover:text-slate-700 hover:bg-slate-50 transition-colors">Sou Profissional</button>
-    </div>
-
-    <!-- Form Empresa -->
-    <form id="form-empresa" hx-post="/auth/empresa" hx-target="#login-message" hx-swap="innerHTML" class="space-y-4">
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">CNPJ</label>
-        <input type="text" name="cnpj" class="input-field" placeholder="00.000.000/0000-00" />
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Senha</label>
-        <input type="password" name="senha" class="input-field" placeholder="••••••••" />
-      </div>
-      <button type="submit" class="btn-primary w-full">Acessar Painel Empresa</button>
-      <p class="text-center text-xs text-slate-500 mt-2">Não tem cadastro? <a href="#" class="text-indigo-600 hover:text-indigo-700 font-medium">Criar empresa</a></p>
-    </form>
-
-    <!-- Form Profissional (oculto por padrão) -->
-    <form id="form-profissional" hx-post="/auth/profissional" hx-target="#login-message" hx-swap="innerHTML" class="space-y-4 hidden">
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">CPF</label>
-        <input type="text" name="cpf" class="input-field" placeholder="000.000.000-00" />
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Senha</label>
-        <input type="password" name="senha" class="input-field" placeholder="••••••••" />
-      </div>
-      <button type="submit" class="btn-success w-full">Acessar Meus App</button>
-      <p class="text-center text-xs text-slate-500 mt-2">Não tem cadastro? <a href="#" class="text-indigo-600 hover:text-indigo-700 font-medium">Cadastrar profissional</a></p>
-    </form>
-
-    <div id="login-message" class="mt-4 text-sm"></div>
-  </div>
-</div>
-
-<script>
-  function switchTab(type) {
-    const empresaBtn = document.getElementById("tab-empresa");
-    const profBtn = document.getElementById("tab-profissional");
-    const empresaForm = document.getElementById("form-empresa");
-    const profForm = document.getElementById("form-profissional");
-
-    if (type === "empresa") {
-      empresaBtn.classList.add("text-indigo-600", "border-b-2", "border-indigo-600", "bg-indigo-50");
-      empresaBtn.classList.remove("text-slate-500", "hover:text-slate-700", "hover:bg-slate-50");
-      profBtn.classList.remove("text-indigo-600", "border-b-2", "border-indigo-600", "bg-indigo-50");
-      profBtn.classList.add("text-slate-500");
-      empresaForm.classList.remove("hidden");
-      profForm.classList.add("hidden");
-    } else {
-      profBtn.classList.add("text-indigo-600", "border-b-2", "border-indigo-600", "bg-indigo-50");
-      profBtn.classList.remove("text-slate-500", "hover:text-slate-700", "hover:bg-slate-50");
-      empresaBtn.classList.remove("text-indigo-600", "border-b-2", "border-indigo-600", "bg-indigo-50");
-      empresaBtn.classList.add("text-slate-500");
-      profForm.classList.remove("hidden");
-      empresaForm.classList.add("hidden");
+  <style>
+    body { font-family: "Inter", sans-serif; background: #F8FAFC; color: #0F172A; }
+    .premium-card { background: #ffffff; border: 1px solid rgba(226, 232, 240, 0.8); border-radius: 1rem; }
+    .input-modern {
+      width: 100%; padding: 0.625rem 1rem; border-radius: 1rem; border: 1px solid #e2e8f0;
+      background: #ffffff; outline: none; font-size: 0.875rem; transition: all 150ms ease;
     }
-  }
-</script>
-{% endblock %}
+    .input-modern:focus { border-color: #0B5780; box-shadow: 0 0 0 3px rgba(11, 87, 128, 0.12); }
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center; width: 100%;
+      padding: 0.625rem 1.25rem; border-radius: 1rem; background: #0B5780; color: #ffffff;
+      font-size: 0.875rem; font-weight: 600; border: none; cursor: pointer; transition: all 200ms ease;
+    }
+    .btn-primary:hover { background: #09476b; }
+    .btn-success {
+      display: inline-flex; align-items: center; justify-content: center; width: 100%;
+      padding: 0.625rem 1.25rem; border-radius: 1rem; background: #F39200; color: #ffffff;
+      font-size: 0.875rem; font-weight: 700; border: none; cursor: pointer; transition: all 200ms ease;
+    }
+    .btn-success:hover { background: #d98200; }
+    .tab-btn { font-size: 0.875rem; font-weight: 600; cursor: pointer; background: transparent; border: none; }
+    .tab-active { color: #0B5780; border-bottom: 2px solid #0B5780; }
+    .tab-inactive { color: #64748b; border-bottom: 2px solid transparent; }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- Desktop: duas colunas -->
+  <div class="hidden lg:flex h-screen w-full overflow-hidden">
+    <!-- Coluna esquerda -->
+    <div class="flex-1 bg-[#092a3d] relative p-8 lg:p-12 overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-to-br from-[#0B5780]/90 via-[#092a3d] to-slate-900/95"></div>
+      <div class="relative z-10 flex flex-col h-full">
+        <div class="flex items-center gap-3 mb-12">
+          <img src="/static/img/logo-rm-express.png" alt="RM Express" class="h-10 w-auto object-contain bg-white/10 p-1.5 rounded-xl backdrop-blur-md" />
+          <span class="font-bold text-2xl tracking-tight text-white">RM Express</span>
+        </div>
+
+        <div class="flex-1 space-y-8">
+          <div>
+            <h2 class="text-3xl font-bold text-white tracking-tight leading-relaxed">Mão de obra<br/>sob demanda,<br/>em horas.</h2>
+            <p class="mt-4 text-slate-300 text-lg leading-relaxed">
+              Conectamos empresas a profissionais verificados para diárias em São José dos Campos - SP, com rastreamento GPS e trava automática de habitualidade.
+            </p>
+          </div>
+
+          <div class="space-y-6">
+            <div class="flex items-start gap-4">
+              <div class="w-10 h-10 rounded-xl bg-[#F39200]/20 flex items-center justify-center text-[#F39200] shrink-0">
+                <i data-lucide="clock" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <h3 class="text-white font-semibold">Cobertura em horas em SJC</h3>
+                <p class="text-slate-400 text-sm">Profissionais próximos ao seu endereço, disponíveis para diárias no mesmo dia.</p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-4">
+              <div class="w-10 h-10 rounded-xl bg-[#F39200]/20 flex items-center justify-center text-[#F39200] shrink-0">
+                <i data-lucide="shield-check" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <h3 class="text-white font-semibold">Profissionais verificados</h3>
+                <p class="text-slate-400 text-sm">Cadastro validado, histórico de avaliações e check-in/check-out com geolocalização.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-auto pt-8 border-t border-white/10">
+            <p class="text-slate-400 text-sm">RM Facilities • Marketplace B2B MVP v0.1.0</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Coluna direita -->
+    <div class="flex-1 bg-[#F8FAFC] flex items-center justify-center p-8">
+      <div class="premium-card w-full max-w-md p-8 lg:p-12 shadow-sm bg-white">
+        <div class="text-center mb-10">
+          <img src="/static/img/logo-rm-express.png" alt="RM Express" class="h-12 w-auto mx-auto mb-4 object-contain" />
+          <h2 class="text-2xl font-bold text-slate-900">Bem-vindo de volta</h2>
+          <p class="text-slate-500 mt-2">Acesse seu painel para continuar.</p>
+        </div>
+
+        <div class="flex border-b border-slate-200 mb-8">
+          <button id="tab-empresa" onclick="switchTab('empresa')" class="tab-btn flex-1 tab-active py-3 px-4">Sou Empresa</button>
+          <button id="tab-profissional" onclick="switchTab('profissional')" class="tab-btn flex-1 tab-inactive py-3 px-4">Sou Profissional</button>
+        </div>
+
+        <form id="form-empresa" hx-post="/empresa/login" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">CNPJ ou E-mail</label>
+            <input type="text" name="login_id" class="input-modern" placeholder="00.000.000/0000-00" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">Senha</label>
+            <div class="relative">
+              <input id="senha-empresa-d" type="password" name="senha" class="input-modern pr-11" placeholder="••••••••" />
+              <button type="button" data-toggle-password="senha-empresa-d" aria-label="Mostrar senha" aria-pressed="false" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-[#0B5780]">
+                <svg data-icon="show" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12s-3.75 6.75-9.75 6.75S2.25 12 2.25 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+                <svg data-icon="hide" class="hidden h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18" /><path d="M10.58 10.58a2 2 0 0 0 2.84 2.84" /><path d="M9.88 5.09A10.94 10.94 0 0 1 12 5.25c6 0 9.75 6.75 9.75 6.75a18.5 18.5 0 0 1-3.17 4.21" /><path d="M6.61 6.61A18.36 18.36 0 0 0 2.25 12s3.75 6.75 9.75 6.75a10.6 10.6 0 0 0 4.24-.88" /></svg>
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary w-full">Acessar Painel Empresa</button>
+        </form>
+
+        <form id="form-profissional" hx-post="/profissional/login" class="space-y-4 hidden">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">CPF ou E-mail</label>
+            <input type="text" name="login_id" class="input-modern" placeholder="000.000.000-00" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">Senha</label>
+            <div class="relative">
+              <input id="senha-prof-d" type="password" name="senha" class="input-modern pr-11" placeholder="••••••••" />
+              <button type="button" data-toggle-password="senha-prof-d" aria-label="Mostrar senha" aria-pressed="false" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-[#F39200]">
+                <svg data-icon="show" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12s-3.75 6.75-9.75 6.75S2.25 12 2.25 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+                <svg data-icon="hide" class="hidden h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18" /><path d="M10.58 10.58a2 2 0 0 0 2.84 2.84" /><path d="M9.88 5.09A10.94 10.94 0 0 1 12 5.25c6 0 9.75 6.75 9.75 6.75a18.5 18.5 0 0 1-3.17 4.21" /><path d="M6.61 6.61A18.36 18.36 0 0 0 2.25 12s3.75 6.75 9.75 6.75a10.6 10.6 0 0 0 4.24-.88" /></svg>
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="btn-success w-full">Acessar Meu App</button>
+        </form>
+
+        <div id="login-message" class="mt-6 text-sm min-h-[1.5rem]"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(type) {
+      const empresaBtn = document.getElementById("tab-empresa");
+      const profBtn = document.getElementById("tab-profissional");
+      const empresaForm = document.getElementById("form-empresa");
+      const profForm = document.getElementById("form-profissional");
+
+      if (type === "empresa") {
+        empresaBtn.classList.add("tab-active"); empresaBtn.classList.remove("tab-inactive");
+        profBtn.classList.remove("tab-active"); profBtn.classList.add("tab-inactive");
+        empresaForm.classList.remove("hidden"); profForm.classList.add("hidden");
+      } else {
+        profBtn.classList.add("tab-active"); profBtn.classList.remove("tab-inactive");
+        empresaBtn.classList.remove("tab-active"); empresaBtn.classList.add("tab-inactive");
+        profForm.classList.remove("hidden"); empresaForm.classList.add("hidden");
+      }
+    }
+
+    document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = document.getElementById(btn.dataset.togglePassword);
+        if (!input) return;
+
+        const isHidden = input.type === "password";
+        input.type = isHidden ? "text" : "password";
+        btn.setAttribute("aria-pressed", String(isHidden));
+        btn.setAttribute("aria-label", isHidden ? "Ocultar senha" : "Mostrar senha");
+
+        btn.querySelector('[data-icon="show"]')?.classList.toggle("hidden", isHidden);
+        btn.querySelector('[data-icon="hide"]')?.classList.toggle("hidden", !isHidden);
+      });
+    });
+
+    lucide.createIcons();
+  </script>
+</body>
+</html>

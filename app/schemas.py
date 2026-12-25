@@ -77,6 +77,9 @@ class VagaBase(BaseModel):
 
 class VagaCreate(VagaBase):
     empresa_id: int
+    numero: Optional[str] = None
+    bairro: Optional[str] = None
+    cep: Optional[str] = None
 
 
 class VagaOut(VagaBase):

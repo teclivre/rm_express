@@ -1,0 +1,29 @@
+{% for diari in diarias %}
+<div class="premium-card p-4 space-y-3">
+  <div class="flex items-center justify-between">
+    <div>
+      <h3 class="font-bold text-slate-900">{{ diari.titulo }}</h3>
+      <p class="text-xs text-slate-500">{{ diari.local }}</p>
+      <p class="text-xs font-medium text-slate-400 mt-0.5">Data: {{ diari.data_vaga.strftime('%d/%m/%Y') }}</p>
+    </div>
+    <span class="badge badge-accepted">
+      <span class="dot"></span> {{ diari.status }}
+    </span>
+  </div>
+  <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+    <span class="text-sm font-bold text-[#0B5780]">R$ {{ "%.2f"|format(diari.valor_final) }}</span>
+    <button
+      type="button"
+      onclick="checkIn({{ diari.id }}, {{ usuario.profissional.id if (usuario and usuario.profissional) else 1 }})"
+      class="btn-accent text-xs py-1.5 px-3 flex items-center gap-1.5"
+    >
+      <i data-lucide="map-pin" class="w-4 h-4"></i> Check-in GPS
+    </button>
+  </div>
+</div>
+{% else %}
+<div class="text-center py-12 text-slate-500">
+  <i data-lucide="clock" class="w-6 h-6 mx-auto mb-2 opacity-50"></i>
+  <p class="text-sm">Nenhuma diária ativa no momento.</p>
+</div>
+{% endfor %}

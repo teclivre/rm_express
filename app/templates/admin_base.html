@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B5780" />
+  <title>{% block title %}Painel Administrativo - RM Express{% endblock %}</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+  <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ["Inter", "sans-serif"] },
+          colors: {
+            brand: { DEFAULT: "#0B5780", dark: "#09476b", light: "#e6f0f5" },
+            accent: { DEFAULT: "#F39200", hover: "#d98200" },
+            slate: { 50: "#f8fafc", 100: "#f1f5f9", 200: "#e2e8f0", 900: "#0f172a" },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --radius-card: 1rem;
+      --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.06);
+      --border-color: rgba(226, 232, 240, 0.8);
+    }
+    body {
+      font-family: "Inter", sans-serif;
+      background: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    .premium-card {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-primary {
+      display: inline-flex; items-center: center; justify-content: center; gap: 0.5rem;
+      padding: 0.5rem 1rem; border-radius: 0.75rem; background: #0B5780; color: #ffffff;
+      font-size: 0.875rem; font-weight: 600; border: none; cursor: pointer; transition: all 150ms ease;
+    }
+    .btn-primary:hover { background: #09476b; }
+    .btn-accent {
+      display: inline-flex; items-center: center; justify-content: center; gap: 0.5rem;
+      padding: 0.5rem 1rem; border-radius: 0.75rem; background: #F39200; color: #ffffff;
+      font-size: 0.875rem; font-weight: 700; border: none; cursor: pointer; transition: all 150ms ease;
+    }
+    .btn-accent:hover { background: #d98200; }
+    .sidebar-link {
+      display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem;
+      border-radius: 0.75rem; font-size: 0.875rem; font-weight: 500; color: #64748b;
+      transition: all 150ms ease; text-decoration: none;
+    }
+    .sidebar-link:hover, .sidebar-link.active {
+      background: #0B5780; color: #ffffff;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex bg-[#F8FAFC]">
+
+  <!-- Sidebar -->
+  <aside class="w-64 bg-white border-r border-slate-200 flex flex-col fixed inset-y-0 z-30">
+    <div class="h-20 flex items-center px-6 border-b border-slate-100 gap-3">
+      <img src="/static/img/logo-rm-express.png" alt="RM Express" class="h-9 w-auto object-contain" />
+      <div>
+        <span class="font-bold text-base tracking-tight text-slate-900 block">RM Express</span>
+        <span class="text-xs text-slate-500 uppercase tracking-wider font-semibold">Painel Interno</span>
+      </div>
+    </div>
+
+    <div class="p-4 flex-1 space-y-1.5 overflow-y-auto">
+      <a href="/admin" class="sidebar-link {% if setor_ativo == 'geral' %}active{% endif %}">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        Visão Geral
+      </a>
+
+      {% if usuario.role in ['super_admin', 'operacional'] %}
+      <a href="/admin/operacional" class="sidebar-link {% if setor_ativo == 'operacional' %}active{% endif %}">
+        <i data-lucide="activity" class="w-5 h-5"></i>
+        Setor Operacional
+      </a>
+      {% endif %}
+
+      {% if usuario.role in ['super_admin', 'comercial'] %}
+      <a href="/admin/comercial" class="sidebar-link {% if setor_ativo == 'comercial' %}active{% endif %}">
+        <i data-lucide="briefcase" class="w-5 h-5"></i>
+        Setor Comercial
+      </a>
+      {% endif %}
+
+      {% if usuario.role in ['super_admin', 'financeiro'] %}
+      <a href="/admin/financeiro" class="sidebar-link {% if setor_ativo == 'financeiro' %}active{% endif %}">
+        <i data-lucide="dollar-sign" class="w-5 h-5"></i>
+        Setor Financeiro
+      </a>
+      {% endif %}
+
+      {% if usuario.role == 'super_admin' %}
+      <a href="/admin/equipe" class="sidebar-link {% if setor_ativo == 'equipe' %}active{% endif %}">
+        <i data-lucide="shield" class="w-5 h-5"></i>
+        Gestão & Auditoria
+      </a>
+      {% endif %}
+    </div>
+
+    <div class="p-4 border-t border-slate-100">
+      <div class="flex items-center gap-3 mb-3 px-2">
+        <div class="w-8 h-8 rounded-full bg-[#0B5780] text-white flex items-center justify-center font-bold text-xs">
+          {{ usuario.email[:2].upper() }}
+        </div>
+        <div class="overflow-hidden">
+          <p class="text-xs font-semibold text-slate-900 truncate">{{ usuario.email }}</p>
+          <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-[#e6f0f5] text-[#0B5780] uppercase">
+            {{ usuario.role.value }}
+          </span>
+        </div>
+      </div>
+      <form action="/auth/logout" method="POST">
+        <button type="submit" class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 transition-colors">
+          <i data-lucide="log-out" class="w-4 h-4"></i> Encerrar Sessão
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 ml-64 flex flex-col min-h-screen">
+    <header class="h-20 bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-20 px-8 flex items-center justify-between">
+      <div>
+        <h1 class="text-xl font-bold text-slate-900 tracking-tight">
+          {% block header_title %}Painel de Gestão RM Express{% endblock %}
+        </h1>
+        <p class="text-xs text-slate-500">São José dos Campos - SP • Marketplace B2B</p>
+      </div>
+      <div class="flex items-center gap-4">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Sistema Ativo
+        </span>
+      </div>
+    </header>
+
+    <main class="p-8 flex-1">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{% if sugestoes and sugestoes|length > 0 %}
+<div class="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg z-50 max-h-60 overflow-y-auto divide-y divide-slate-100">
+  {% for item in sugestoes %}
+  <div
+    class="p-3 text-xs text-slate-700 hover:bg-[#e6f0f5] hover:text-[#0B5780] cursor-pointer transition-colors flex flex-col gap-0.5"
+    onclick="selecionarEndereco('{{ item.label|escape }}', '{{ item.latitude }}', '{{ item.longitude }}', '{{ item.bairro|escape }}', '{{ item.cep }}')"
+  >
+    <span class="font-semibold text-slate-900">{{ item.logradouro }}</span>
+    <span class="text-slate-500">{{ item.bairro }} • {{ item.cidade }} - {{ item.uf }} (CEP: {{ item.cep }})</span>
+  </div>
+  {% endfor %}
+</div>
+{% elif q_len >= 3 %}
+<div class="absolute left-0 right-0 mt-1 bg-white border border-amber-200 rounded-xl shadow-sm z-50 p-3 text-xs text-amber-700 text-center font-medium">
+  Nenhum endereço encontrado — tente rua, bairro ou CEP.
+</div>
+{% endif %}

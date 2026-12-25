@@ -1,0 +1,11 @@
+<tr id="vaga-{{ vaga.id }}" class="border-b border-slate-100 hover:bg-slate-50/50">
+  <td class="py-4 pl-2 font-medium text-slate-900">{{ vaga.titulo }}</td>
+  <td class="py-4 text-slate-600">{{ vaga.local }}</td>
+  <td class="py-4 text-slate-600">{{ vaga.data_vaga.strftime('%d/%m/%Y') }}</td>
+  <td class="py-4 font-bold text-[#0B5780]">R$ {{ "%.2f"|format(vaga.valor_final) }}</td>
+  <td class="py-4">
+    <span class="badge badge-open">
+      <span class="dot"></span> {{ vaga.status }}
+    </span>
+  </td>
+</tr>

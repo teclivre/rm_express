@@ -4,8 +4,8 @@
   "description": "Marketplace B2B de Mão de Obra Sob Demanda - RM Facilities",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#4f46e5",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0B5780",
   "orientation": "portrait",
   "icons": [
     {

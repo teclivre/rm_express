@@ -1,0 +1,15 @@
+<div class="p-4 rounded-xl bg-[#e6f0f5] border border-[#0B5780]/20 space-y-2 text-sm">
+  <div class="flex justify-between items-center font-semibold text-[#0B5780]">
+    <span>Cotação Dinâmica (IA & Demanda)</span>
+    <span class="text-base text-[#F39200]">R$ {{ "%.2f"|format(resultado.valor_final) }}</span>
+  </div>
+  <div class="grid grid-cols-2 gap-2 text-xs text-slate-600 pt-1 border-t border-[#0B5780]/10">
+    <div>Valor Base: <strong class="text-slate-900">R$ {{ "%.2f"|format(resultado.valor_base) }}</strong></div>
+    <div>Multiplicador: <strong class="text-slate-900">{{ resultado.multiplicador_dinamico }}x</strong></div>
+    <div>Adicional Urgência: <strong class="text-slate-900">R$ {{ "%.2f"|format(resultado.adicional_urgencia) }}</strong></div>
+    <div>Profissionais na Região: <strong class="text-slate-900">{{ resultado.detalhes_calculo.profissionais_disponiveis_analisados }}</strong></div>
+  </div>
+  <p class="text-[11px] text-slate-500 italic pt-1">
+    Calculado com base na oferta e procura em São José dos Campos - SP.
+  </p>
+</div>

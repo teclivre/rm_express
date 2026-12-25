@@ -1,11 +1,21 @@
 from datetime import datetime, date, timezone
+from enum import Enum as PyEnum
 from typing import Optional
-from sqlalchemy import String, Integer, DateTime, Date, Float, Boolean, ForeignKey, Text
+from sqlalchemy import String, Integer, DateTime, Date, Float, Boolean, ForeignKey, Text, Enum
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
     pass
+
+
+class RoleUsuario(str, PyEnum):
+    super_admin = "super_admin"
+    operacional = "operacional"
+    financeiro = "financeiro"
+    comercial = "comercial"
+    empresa = "empresa"
+    profissional = "profissional"
 
 
 class Usuario(Base):
@@ -14,7 +24,7 @@ class Usuario(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     senha_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    perfil: Mapped[str] = mapped_column(String(20), nullable=False)  # "empresa" | "profissional"
+    role: Mapped[RoleUsuario] = mapped_column(Enum(RoleUsuario), nullable=False)
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
 
@@ -32,6 +42,8 @@ class Empresa(Base):
     nome_fantasia: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     telefone: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     endereco: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status_aprovacao: Mapped[str] = mapped_column(String(20), default="pendente")  # pendente, aprovada, bloqueada
+    observacoes_internas: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     usuario: Mapped["Usuario"] = relationship(back_populates="empresa")
@@ -46,6 +58,9 @@ class Profissional(Base):
     nome_completo: Mapped[str] = mapped_column(String(255), nullable=False)
     cpf: Mapped[str] = mapped_column(String(14), unique=True, index=True, nullable=False)
     telefone: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    status_aprovacao: Mapped[str] = mapped_column(String(20), default="pendente_docs")  # pendente_docs, verificado, suspenso
+    nota_media: Mapped[float] = mapped_column(Float, default=5.0)
+    observacoes_internas: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     usuario: Mapped["Usuario"] = relationship(back_populates="profissional")
@@ -69,9 +84,28 @@ class Vaga(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
     aceito_em: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
+    # Campos de Precificação Dinâmica
+    valor_base: Mapped[float] = mapped_column(Float, default=150.00)
+    multiplicador_dinamico: Mapped[float] = mapped_column(Float, default=1.0)
+    valor_final: Mapped[float] = mapped_column(Float, default=150.00)
+    preco_calculado_em: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
     empresa: Mapped["Empresa"] = relationship(back_populates="vagas")
     profissional: Mapped[Optional["Profissional"]] = relationship()
     checkins: Mapped[list["Checkin"]] = relationship(back_populates="vaga")
+
+
+class RegraPrecificacao(Base):
+    __tablename__ = "regras_precificacao"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    funcao: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    regiao: Mapped[str] = mapped_column(String(100), default="São José dos Campos - SP", nullable=False)
+    valor_base_padrao: Mapped[float] = mapped_column(Float, default=150.00, nullable=False)
+    multiplicador_min: Mapped[float] = mapped_column(Float, default=0.85, nullable=False)
+    multiplicador_max: Mapped[float] = mapped_column(Float, default=1.80, nullable=False)
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
 class Checkin(Base):
@@ -89,3 +123,17 @@ class Checkin(Base):
 
     vaga: Mapped["Vaga"] = relationship(back_populates="checkins")
     profissional: Mapped["Profissional"] = relationship(back_populates="checkins")
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    usuario_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("usuarios.id"), nullable=True)
+    acao: Mapped[str] = mapped_column(String(100), nullable=False)  # ex: APROVAR_PROFISSIONAL, BLOQUEAR_EMPRESA
+    entidade: Mapped[str] = mapped_column(String(50), nullable=False)  # ex: Profissional, Empresa, Vaga
+    entidade_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    detalhes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # antes/depois ou motivo
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    usuario: Mapped[Optional["Usuario"]] = relationship()

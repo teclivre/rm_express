@@ -1,0 +1,103 @@
+<div class="relative">
+  <label class="block text-sm font-semibold text-slate-700 mb-1.5">{{ label_texto|default('Local / Endereço (SJC - SP)') }}</label>
+  <div class="relative grid grid-cols-1 md:grid-cols-4 gap-2">
+    <div class="md:col-span-3 relative">
+      <input
+        type="text"
+        id="input-endereco"
+        name="local"
+        class="input-modern pr-10"
+        placeholder="{{ placeholder|default('Digite rua ou bairro em SJC...') }}"
+        autocomplete="off"
+        hx-get="/api/enderecos/sugerir"
+        hx-target="#endereco-dropdown"
+        hx-swap="innerHTML"
+        hx-vals='js:{q: document.getElementById("input-endereco").value}'
+        hx-trigger="keyup changed delay:300ms"
+        required
+      />
+      <div class="absolute right-3 top-2.5 text-slate-400 pointer-events-none">
+        <i data-lucide="map-pin" class="w-5 h-5"></i>
+      </div>
+    </div>
+    <div>
+      <input
+        type="text"
+        id="input-numero"
+        name="numero"
+        class="input-modern"
+        placeholder="Nº"
+        autocomplete="off"
+      />
+    </div>
+  </div>
+
+  <!-- Dropdown de sugestões isolado -->
+  <div id="endereco-dropdown" class="relative"></div>
+
+  <!-- Campos ocultos de geolocalização -->
+  <input type="hidden" id="geo-latitude" name="latitude" />
+  <input type="hidden" id="geo-longitude" name="longitude" />
+  <input type="hidden" id="geo-bairro" name="bairro" />
+  <input type="hidden" id="geo-cep" name="cep" />
+</div>
+
+<script>
+  function selecionarEndereco(label, lat, lon, bairro, cep) {
+    const numero = document.getElementById("input-numero")?.value.trim();
+    let enderecoFinal = label;
+
+    if (numero) {
+      if (!enderecoFinal.includes("," + numero) && !enderecoFinal.includes(", " + numero)) {
+        const parts = enderecoFinal.split(",");
+        if (parts.length > 1) {
+          parts[0] = parts[0].trim() + ", " + numero;
+          enderecoFinal = parts.join(",");
+        } else {
+          enderecoFinal = enderecoFinal + ", " + numero;
+        }
+      }
+    }
+
+    document.getElementById("input-endereco").value = enderecoFinal;
+    document.getElementById("geo-latitude").value = lat;
+    document.getElementById("geo-longitude").value = lon;
+    document.getElementById("geo-bairro").value = bairro;
+    document.getElementById("geo-cep").value = cep;
+
+    // Limpa estritamente o dropdown de sugestões
+    const dropdown = document.getElementById("endereco-dropdown");
+    if (dropdown) dropdown.innerHTML = "";
+
+    try {
+      if (typeof cotarPreco === "function") {
+        cotarPreco();
+      }
+    } catch (err) {
+      console.warn("Erro ao disparar cotação:", err);
+    }
+  }
+
+  // Previne que a tecla Enter nos campos de busca submeta o formulário ou feche o modal
+  ["input-endereco", "input-numero"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      });
+    }
+  });
+
+  // Limpa unicamente o dropdown ao clicar fora
+  document.addEventListener("click", function(e) {
+    const dropdown = document.getElementById("endereco-dropdown");
+    const input = document.getElementById("input-endereco");
+    const numInput = document.getElementById("input-numero");
+    if (dropdown && input && numInput && !input.contains(e.target) && !numInput.contains(e.target) && !dropdown.contains(e.target)) {
+      dropdown.innerHTML = "";
+    }
+  });
+</script>

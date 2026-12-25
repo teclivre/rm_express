@@ -1,19 +1,24 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Depends
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app.database import engine, Base
-import app.models  # noqa: F401  (garante que os modelos estejam registrados no Base.metadata)
-from app.routers import empresa, profissional
+from app.database import engine, migrar_schema_sqlite
+from app.models import Base, Usuario
+import app.models  # noqa: F401
+from app.routers import auth, admin, empresa, profissional, enderecos
+from app.dependencies import (
+    get_current_empresa_required,
+    get_current_profissional_required,
+)
 
 templates = Jinja2Templates(directory="app/templates")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Cria todas as tabelas definidas nos modelos no banco configurado
     Base.metadata.create_all(bind=engine)
+    migrar_schema_sqlite(engine)
     yield
 
 
@@ -27,47 +32,45 @@ app = FastAPI(
 
 @app.get("/")
 def home(request: Request):
-    return templates.TemplateResponse(request=request, name="login.html", context={"request": request})
+    return templates.TemplateResponse(request=request, name="login_hub.html", context={"request": request})
 
 
 @app.get("/login")
-def login_page(request: Request):
-    return templates.TemplateResponse(request=request, name="login.html", context={"request": request})
+def login_hub(request: Request):
+    return templates.TemplateResponse(request=request, name="login_hub.html", context={"request": request})
 
 
 @app.get("/empresa")
-def empresa_page(request: Request):
-    return templates.TemplateResponse(request=request, name="empresa_dashboard.html", context={"request": request})
+def empresa_page(
+    request: Request,
+    usuario: Usuario = Depends(get_current_empresa_required),
+):
+    return templates.TemplateResponse(
+        request=request,
+        name="empresa_dashboard.html",
+        context={"request": request, "usuario": usuario},
+    )
 
 
 @app.get("/profissional")
-def profissional_page(request: Request):
-    return templates.TemplateResponse(request=request, name="profissional_dashboard.html", context={"request": request})
-
-
-# Rotas de auth simplificadas (placeholders para MVP sem autenticação real)
-@app.post("/auth/empresa")
-def auth_empresa(request: Request):
+def profissional_page(
+    request: Request,
+    usuario: Usuario = Depends(get_current_profissional_required),
+):
     return templates.TemplateResponse(
         request=request,
-        name="partials/login_message.html",
-        context={"request": request, "message": "Login de empresa simulado com sucesso! Redirecionando para o painel..."},
+        name="profissional_dashboard.html",
+        context={"request": request, "usuario": usuario},
     )
 
 
-@app.post("/auth/profissional")
-def auth_profissional(request: Request):
-    return templates.TemplateResponse(
-        request=request,
-        name="partials/login_message.html",
-        context={"request": request, "message": "Login de profissional simulado com sucesso! Redirecionando para o app..."},
-    )
-
-
-# Registra routers da API
+# Registra routers da API, Autenticação e Endereços
+app.include_router(auth.router)
+app.include_router(admin.router)
 app.include_router(empresa.router)
 app.include_router(profissional.router)
+app.include_router(enderecos.router)
 
 
-# Monta arquivos estáticos (será utilizado pelos templates e PWA)
+# Monta arquivos estáticos
 app.mount("/static", StaticFiles(directory="app/static"), name="static")

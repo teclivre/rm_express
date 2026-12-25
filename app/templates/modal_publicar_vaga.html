@@ -1,38 +1,45 @@
 <!-- Modal Publicar Vaga - Injetado via HTMX -->
 <div
   id="modal-publicar"
-  class="fixed inset-0 z-[60] flex items-center justify-center p-4"
-  hx-trigger="click outside from:body"
-  hx-target="#modal-publicar"
-  hx-swap="outerHTML"
+  class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+  onclick="if (event.target === this) fecharModal()"
 >
+  <!-- Card do Modal: z-50, relativo, sem desfoque herdado -->
   <div
-    class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
-    onclick="this.closest('#modal-publicar').remove()"
-  ></div>
-
-  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6 animate-in fade-in zoom-in duration-200">
+    class="relative z-50 bg-white rounded-[1.5rem] border border-slate-200/80 shadow-2xl w-full max-w-md p-6 opacity-100 pointer-events-auto animate-in fade-in zoom-in duration-200"
+    onclick="event.stopPropagation()"
+  >
     <div class="flex items-center justify-between mb-6">
-      <h3 class="text-lg font-bold text-slate-900">Publicar Nova Diária</h3>
+      <h3 class="text-lg font-bold text-slate-900 tracking-tight">Publicar Nova Diária (Tarifa Dinâmica)</h3>
       <button
-        class="text-slate-400 hover:text-slate-600 transition-colors"
-        onclick="this.closest('#modal-publicar').remove()"
+        type="button"
+        class="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-lg hover:bg-slate-100"
+        onclick="fecharModal()"
       >
-        <i data-lucide="x"></i>
+        <i data-lucide="x" class="w-5 h-5"></i>
       </button>
     </div>
 
     <form
       hx-post="/empresas/vagas"
-      hx-target="#modal-container"
-      hx-swap="outerHTML"
-      class="space-y-5"
+      hx-target="#tabela-vagas"
+      hx-swap="beforeend"
+      hx-on::after-request="if (event.detail.successful && event.detail.requestConfig?.verb === 'post' && event.detail.requestConfig?.path === '/empresas/vagas') fecharModal();"
+      class="space-y-4"
     >
       <input type="hidden" name="empresa_id" value="1" />
 
       <div>
-        <label class="block text-sm font-medium text-slate-700 mb-2">Função</label>
-        <select name="titulo" class="input-field">
+        <label class="block text-sm font-semibold text-slate-700 mb-1.5">Função</label>
+        <select
+          name="titulo"
+          id="select-funcao"
+          class="input-modern"
+          hx-post="/empresas/vagas/cotar"
+          hx-include="[name='data_vaga'], [name='local']"
+          hx-target="#cotacao-preview"
+          hx-trigger="change"
+        >
           <option value="Auxiliar de Limpeza">Auxiliar de Limpeza</option>
           <option value="Operador de Caixa">Operador de Caixa</option>
           <option value="Copeira">Copeira</option>
@@ -41,53 +48,80 @@
         </select>
       </div>
 
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-2">Local / Endereço (SJC - SP)</label>
-        <input
-          type="text"
-          name="local"
-          class="input-field"
-          placeholder="Ex: Rua XV de Novembro, Centro - São José dos Campos"
-          required
-        />
-      </div>
+      <!-- Autocomplete de Endereço em tempo real -->
+      {% include "partials/endereco_autocomplete.html" %}
 
       <div class="grid grid-cols-2 gap-4">
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-2">Data</label>
-          <input type="date" name="data_vaga" class="input-field" required />
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Data</label>
+          <input
+            type="date"
+            name="data_vaga"
+            id="input-data"
+            class="input-modern"
+            hx-post="/empresas/vagas/cotar"
+            hx-include="[name='titulo'], [name='local']"
+            hx-target="#cotacao-preview"
+            hx-trigger="change"
+            required
+          />
         </div>
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-2">Horário</label>
-          <input type="time" name="descricao" class="input-field" placeholder="Horário" required />
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Horário</label>
+          <input type="time" name="horario" class="input-modern" required />
         </div>
       </div>
 
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-2">Valor da Diária (R$)</label>
-        <input
-          type="number"
-          name="valor_diaria"
-          class="input-field"
-          placeholder="0,00"
-          step="0.01"
-          min="0"
-          required
-        />
+      <!-- Preview Dinâmico de Cotação -->
+      <div id="cotacao-preview">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+          Selecione a função e a data para calcular a tarifa dinâmica em tempo real.
+        </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-4 pt-4">
+      <div class="grid grid-cols-2 gap-4 pt-2">
         <button
           type="button"
-          class="btn-outline"
-          onclick="this.closest('#modal-publicar').remove()"
+          class="btn-outline w-full"
+          onclick="fecharModal()"
         >
           Cancelar
         </button>
-        <button type="submit" class="btn-primary w-full">
+        <button type="submit" class="btn-accent w-full">
           Publicar Diária
         </button>
       </div>
     </form>
   </div>
 </div>
+
+<script>
+  function fecharModal() {
+    const modal = document.getElementById("modal-publicar");
+    if (modal) modal.remove();
+    const container = document.getElementById("modal-container");
+    if (container) container.innerHTML = "";
+  }
+
+  function cotarPreco() {
+    const funcao = document.getElementById("select-funcao")?.value;
+    const dataVaga = document.getElementById("input-data")?.value;
+    const local = document.getElementById("input-endereco")?.value;
+    if (funcao && dataVaga) {
+      htmx.ajax("POST", "/empresas/vagas/cotar", {
+        values: { titulo: funcao, data_vaga: dataVaga, local: local },
+        target: "#cotacao-preview",
+        swap: "innerHTML"
+      });
+    }
+  }
+
+  document.addEventListener("keydown", function escHandler(e) {
+    if (e.key === "Escape") {
+      fecharModal();
+      document.removeEventListener("keydown", escHandler);
+    }
+  });
+
+  lucide.createIcons();
+</script>

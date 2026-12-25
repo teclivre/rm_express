@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#4f46e5" />
+  <meta name="theme-color" content="#0B5780" />
   <meta name="description" content="RM Express - Marketplace B2B de Mão de Obra Sob Demanda" />
   <title>{% block title %}RM Express{% endblock %}</title>
 
@@ -12,6 +12,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://unpkg.com/htmx.org@1.9.10"></script>
   <link rel="manifest" href="/static/manifest.json" />
+  <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png" />
 
   <script>
     tailwind.config = {
@@ -19,17 +20,9 @@
         extend: {
           fontFamily: { sans: ["Inter", "sans-serif"] },
           colors: {
-            brand: {
-              50: "#eff6ff",
-              100: "#dbeafe",
-              600: "#4f46e5",
-              900: "#1e1b4b",
-            },
-            slate: {
-              50: "#f8fafc",
-              200: "#e2e8f0",
-              900: "#0f172a",
-            },
+            brand: { DEFAULT: "#0B5780", dark: "#09476b", light: "#e6f0f5" },
+            accent: { DEFAULT: "#F39200", hover: "#d98200" },
+            slate: { 50: "#f8fafc", 100: "#f1f5f9", 200: "#e2e8f0", 900: "#0f172a" },
           },
         },
       },
@@ -37,49 +30,89 @@
   </script>
 
   <style>
-    body { font-family: "Inter", sans-serif; background-color: #f8fafc; }
-    .glass { background: rgba(255,255,255,0.85); backdrop-filter: blur(8px); }
-    .shadow-soft { box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); }
-    .input-field { @apply w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all; }
-    .btn-primary { @apply px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold shadow-sm hover:bg-indigo-700 active:bg-indigo-800 transition-all; }
-    .btn-outline { @apply px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 transition-all; }
-    .btn-success { @apply px-5 py-2.5 rounded-xl bg-emerald-500 text-white font-semibold shadow-sm hover:bg-emerald-600 active:bg-emerald-700 transition-all; }
-    .btn-ghost { @apply px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all; }
-    .badge { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold; }
-    .badge-open { @apply bg-emerald-50 text-emerald-700 border border-emerald-100; }
-    .badge-accepted { @apply bg-blue-50 text-blue-700 border border-blue-100; }
-    .badge-finished { @apply bg-slate-50 text-slate-700 border border-slate-200; }
-    .card { @apply bg-white rounded-2xl border border-slate-200 shadow-soft p-5; }
+    :root {
+      --radius-card: 1rem;
+      --radius-pill: 9999px;
+      --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+      --border-color: rgba(226, 232, 240, 0.8);
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Inter", sans-serif;
+      background: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-bg {
+      background: radial-gradient(circle at 20% 30%, rgba(11, 87, 128, 0.05) 0%, transparent 40%), #F8FAFC;
+      min-height: 100vh;
+    }
+    .glass-bar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+      background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+    }
+    .premium-card {
+      background: #ffffff; border: 1px solid var(--border-color);
+      border-radius: var(--radius-card); box-shadow: var(--shadow-sm);
+    }
+    .input-modern {
+      width: 100%; padding: 0.625rem 1rem; border-radius: var(--radius-card);
+      border: 1px solid #e2e8f0; background: #ffffff; color: #0f172a; font-size: 0.875rem; outline: none;
+    }
+    .input-modern:focus { border-color: #0B5780; box-shadow: 0 0 0 3px rgba(11, 87, 128, 0.12); }
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+      padding: 0.625rem 1.25rem; border-radius: var(--radius-card); background: #0B5780;
+      color: #ffffff; font-size: 0.875rem; font-weight: 600; border: none; cursor: pointer;
+    }
+    .btn-primary:hover { background: #09476b; }
+    .btn-accent {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+      padding: 0.625rem 1.25rem; border-radius: var(--radius-card); background: #F39200;
+      color: #ffffff; font-size: 0.875rem; font-weight: 700; border: none; cursor: pointer;
+    }
+    .btn-accent:hover { background: #d98200; }
+    .btn-outline {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+      padding: 0.625rem 1.25rem; border-radius: var(--radius-card); border: 1px solid #e2e8f0;
+      background: #ffffff; color: #334155; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-ghost {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+      padding: 0.5rem 0.75rem; border-radius: var(--radius-card); background: transparent;
+      color: #64748b; font-size: 0.875rem; font-weight: 500; border: none; cursor: pointer;
+    }
+    .btn-ghost:hover { background: #f1f5f9; color: #0f172a; }
   </style>
 </head>
-<body class="min-h-slate-50 text-slate-900">
+<body class="page-bg min-h-screen text-slate-900 antialiased">
 
   {% block navbar %}
-  <nav class="glass fixed top-0 left-0 right-0 z-50 border-b border-slate-200">
+  <nav class="glass-bar">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-16">
-        <div class="flex items-center gap-3" onclick="window.location.href='/'">
-          <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-200">RM</div>
+        <div class="flex items-center gap-3">
+          <img src="/static/img/logo-rm-express.png" alt="RM Express" class="h-9 w-auto object-contain" />
           <span class="font-bold text-xl tracking-tight text-slate-900">RM Express</span>
+          <span class="text-xs font-semibold px-2.5 py-0.5 rounded bg-[#e6f0f5] text-[#0B5780]">
+            {% block portal_tag %}Portal RM Express{% endblock %}
+          </span>
         </div>
 
-        <div class="hidden md:flex items-center gap-6">
-          {% block nav_links %}
-          <a href="/empresa" class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition-colors">Empresa</a>
-          <a href="/profissional" class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition-colors">Profissional</a>
+        <div class="flex items-center gap-4">
+          {% block logout_button %}
+          <form action="/auth/logout" method="POST" class="inline">
+            <button type="submit" class="btn-ghost text-xs font-semibold text-slate-600 hover:text-red-600">Sair</button>
+          </form>
           {% endblock %}
-          <button onclick="window.location.href='/login'" class="btn-primary text-sm">Entrar</button>
-        </div>
-
-        <div class="md:hidden flex items-center gap-2">
-          <button class="text-slate-600 hover:text-slate-900"><i data-lucide="menu"></i></button>
         </div>
       </div>
     </div>
   </nav>
   {% endblock %}
 
-  <main class="pt-16 pb-12">
+  <main class="pt-24 pb-16">
     {% block content %}{% endblock %}
   </main>
 

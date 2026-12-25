@@ -1,6 +1,6 @@
 import os
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./rm_express.db")
 
@@ -10,7 +10,44 @@ else:
     engine = create_engine(DATABASE_URL)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
+
+
+def migrar_schema_sqlite(engine):
+    """
+    Helper idempotente de migração leve para SQLite.
+    Verifica PRAGMA table_info(vagas) e executa ALTER TABLE caso faltem colunas de precificação ou localização.
+    """
+    if "sqlite" not in str(engine.url):
+        return
+
+    colunas_desejadas = {
+        "valor_base": "FLOAT DEFAULT 150.0",
+        "multiplicador_dinamico": "FLOAT DEFAULT 1.0",
+        "valor_final": "FLOAT DEFAULT 150.0",
+        "preco_calculado_em": "DATETIME",
+        "numero": "VARCHAR(20)",
+        "bairro": "VARCHAR(100)",
+        "cep": "VARCHAR(20)",
+    }
+
+    try:
+        with engine.connect() as conn:
+            res = conn.execute(text("PRAGMA table_info(vagas);")).fetchall()
+            if not res:
+                return
+
+            colunas_existentes = {col[1] for col in res}
+
+            for col_nome, col_tipo in colunas_desejadas.items():
+                if col_nome not in colunas_existentes:
+                    try:
+                        conn.execute(text(f"ALTER TABLE vagas ADD COLUMN {col_nome} {col_tipo};"))
+                        conn.commit()
+                        print(f"[Migração SQLite] Adicionada coluna '{col_nome}' na tabela vagas.")
+                    except Exception as e:
+                        print(f"[Migração SQLite] Aviso ao adicionar '{col_nome}': {e}")
+    except Exception as e:
+        print(f"[Migração SQLite Error]: {e}")
 
 
 def get_db():

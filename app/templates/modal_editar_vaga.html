@@ -1,0 +1,106 @@
+<!-- Modal Editar Vaga - Injetado via HTMX -->
+<div
+  id="modal-editar"
+  class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+  onclick="if (event.target === this) fecharModalEditar()"
+>
+  <div
+    class="relative z-50 bg-white rounded-[1.5rem] border border-slate-200/80 shadow-2xl w-full max-w-md p-6 opacity-100 pointer-events-auto animate-in fade-in zoom-in duration-200"
+    onclick="event.stopPropagation()"
+  >
+    <div class="flex items-center justify-between mb-6">
+      <h3 class="text-lg font-bold text-slate-900 tracking-tight">Editar Diária #{{ vaga.id }}</h3>
+      <button
+        type="button"
+        class="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-lg hover:bg-slate-100"
+        onclick="fecharModalEditar()"
+      >
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <form
+      hx-post="/empresas/vagas/{{ vaga.id }}/editar"
+      hx-target="#tabela-vagas"
+      hx-swap="innerHTML"
+      hx-on::after-request="if (event.detail.successful && event.detail.requestConfig?.verb === 'post') fecharModalEditar();"
+      class="space-y-4"
+    >
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-1.5">Função</label>
+        <select
+          name="titulo"
+          id="select-funcao-editar"
+          class="input-modern"
+          hx-post="/empresas/vagas/cotar"
+          hx-include="[name='data_vaga'], [name='local']"
+          hx-target="#cotacao-preview-editar"
+          hx-trigger="change"
+        >
+          <option value="Auxiliar de Limpeza" {% if vaga.titulo == 'Auxiliar de Limpeza' %}selected{% endif %}>Auxiliar de Limpeza</option>
+          <option value="Operador de Caixa" {% if vaga.titulo == 'Operador de Caixa' %}selected{% endif %}>Operador de Caixa</option>
+          <option value="Copeira" {% if vaga.titulo == 'Copeira' %}selected{% endif %}>Copeira</option>
+          <option value="Recepção" {% if vaga.titulo == 'Recepção' %}selected{% endif %}>Recepção</option>
+          <option value="Ajudante Geral" {% if vaga.titulo == 'Ajudante Geral' %}selected{% endif %}>Ajudante Geral</option>
+        </select>
+      </div>
+
+      <!-- Autocomplete de Endereço -->
+      {% include "partials/endereco_autocomplete.html" %}
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Data</label>
+          <input
+            type="date"
+            name="data_vaga"
+            id="input-data-editar"
+            value="{{ vaga.data_vaga }}"
+            class="input-modern"
+            hx-post="/empresas/vagas/cotar"
+            hx-include="[name='titulo'], [name='local']"
+            hx-target="#cotacao-preview-editar"
+            hx-trigger="change"
+            required
+          />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Horário</label>
+          <input type="time" name="horario" value="{{ vaga.descricao }}" class="input-modern" required />
+        </div>
+      </div>
+
+      <!-- Preview Dinâmico de Cotação -->
+      <div id="cotacao-preview-editar">
+        <div class="p-3 rounded-xl bg-[#e6f0f5] border border-[#0B5780]/20 text-xs text-[#0B5780] font-semibold flex justify-between items-center">
+          <span>Valor Atualizado da Diária</span>
+          <span class="text-sm font-bold text-[#F39200]">R$ {{ "%.2f"|format(vaga.valor_final) }}</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4 pt-2">
+        <button
+          type="button"
+          class="btn-outline w-full"
+          onclick="fecharModalEditar()"
+        >
+          Cancelar
+        </button>
+        <button type="submit" class="btn-primary w-full">
+          Salvar Alterações
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function fecharModalEditar() {
+    const modal = document.getElementById("modal-editar");
+    if (modal) modal.remove();
+    const container = document.getElementById("modal-container");
+    if (container) container.innerHTML = "";
+  }
+
+  lucide.createIcons();
+</script>
