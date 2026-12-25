@@ -60,6 +60,8 @@ class Vaga(Base):
     titulo: Mapped[str] = mapped_column(String(100), nullable=False)
     descricao: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     local: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     valor_diaria: Mapped[float] = mapped_column(Float, nullable=False)
     data_vaga: Mapped[date] = mapped_column(Date, nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="aberta", index=True)  # aberta, aceita, finalizada, cancelada

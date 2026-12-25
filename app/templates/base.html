@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="description" content="RM Express - Marketplace B2B de Mão de Obra Sob Demanda" />
+  <title>{% block title %}RM Express{% endblock %}</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+  <link rel="manifest" href="/static/manifest.json" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ["Inter", "sans-serif"] },
+          colors: {
+            brand: {
+              50: "#eff6ff",
+              100: "#dbeafe",
+              600: "#4f46e5",
+              900: "#1e1b4b",
+            },
+            slate: {
+              50: "#f8fafc",
+              200: "#e2e8f0",
+              900: "#0f172a",
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body { font-family: "Inter", sans-serif; background-color: #f8fafc; }
+    .glass { background: rgba(255,255,255,0.85); backdrop-filter: blur(8px); }
+    .shadow-soft { box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); }
+    .input-field { @apply w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all; }
+    .btn-primary { @apply px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold shadow-sm hover:bg-indigo-700 active:bg-indigo-800 transition-all; }
+    .btn-outline { @apply px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-50 transition-all; }
+    .btn-success { @apply px-5 py-2.5 rounded-xl bg-emerald-500 text-white font-semibold shadow-sm hover:bg-emerald-600 active:bg-emerald-700 transition-all; }
+    .btn-ghost { @apply px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all; }
+    .badge { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold; }
+    .badge-open { @apply bg-emerald-50 text-emerald-700 border border-emerald-100; }
+    .badge-accepted { @apply bg-blue-50 text-blue-700 border border-blue-100; }
+    .badge-finished { @apply bg-slate-50 text-slate-700 border border-slate-200; }
+    .card { @apply bg-white rounded-2xl border border-slate-200 shadow-soft p-5; }
+  </style>
+</head>
+<body class="min-h-slate-50 text-slate-900">
+
+  {% block navbar %}
+  <nav class="glass fixed top-0 left-0 right-0 z-50 border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center gap-3" onclick="window.location.href='/'">
+          <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-200">RM</div>
+          <span class="font-bold text-xl tracking-tight text-slate-900">RM Express</span>
+        </div>
+
+        <div class="hidden md:flex items-center gap-6">
+          {% block nav_links %}
+          <a href="/empresa" class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition-colors">Empresa</a>
+          <a href="/profissional" class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition-colors">Profissional</a>
+          {% endblock %}
+          <button onclick="window.location.href='/login'" class="btn-primary text-sm">Entrar</button>
+        </div>
+
+        <div class="md:hidden flex items-center gap-2">
+          <button class="text-slate-600 hover:text-slate-900"><i data-lucide="menu"></i></button>
+        </div>
+      </div>
+    </div>
+  </nav>
+  {% endblock %}
+
+  <main class="pt-16 pb-12">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block modals %}{% endblock %}
+
+  <script>
+    lucide.createIcons();
+    document.addEventListener("htmx:afterRequest", (event) => {
+      lucide.createIcons(event.detail.elt);
+    });
+  </script>
+</body>
+</html>

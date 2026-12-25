@@ -1,0 +1,93 @@
+<!-- Modal Publicar Vaga - Injetado via HTMX -->
+<div
+  id="modal-publicar"
+  class="fixed inset-0 z-[60] flex items-center justify-center p-4"
+  hx-trigger="click outside from:body"
+  hx-target="#modal-publicar"
+  hx-swap="outerHTML"
+>
+  <div
+    class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
+    onclick="this.closest('#modal-publicar').remove()"
+  ></div>
+
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6 animate-in fade-in zoom-in duration-200">
+    <div class="flex items-center justify-between mb-6">
+      <h3 class="text-lg font-bold text-slate-900">Publicar Nova Diária</h3>
+      <button
+        class="text-slate-400 hover:text-slate-600 transition-colors"
+        onclick="this.closest('#modal-publicar').remove()"
+      >
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+
+    <form
+      hx-post="/empresas/vagas"
+      hx-target="#modal-container"
+      hx-swap="outerHTML"
+      class="space-y-5"
+    >
+      <input type="hidden" name="empresa_id" value="1" />
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-2">Função</label>
+        <select name="titulo" class="input-field">
+          <option value="Auxiliar de Limpeza">Auxiliar de Limpeza</option>
+          <option value="Operador de Caixa">Operador de Caixa</option>
+          <option value="Copeira">Copeira</option>
+          <option value="Recepção">Recepção</option>
+          <option value="Ajudante Geral">Ajudante Geral</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-2">Local / Endereço (SJC - SP)</label>
+        <input
+          type="text"
+          name="local"
+          class="input-field"
+          placeholder="Ex: Rua XV de Novembro, Centro - São José dos Campos"
+          required
+        />
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-2">Data</label>
+          <input type="date" name="data_vaga" class="input-field" required />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-2">Horário</label>
+          <input type="time" name="descricao" class="input-field" placeholder="Horário" required />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-2">Valor da Diária (R$)</label>
+        <input
+          type="number"
+          name="valor_diaria"
+          class="input-field"
+          placeholder="0,00"
+          step="0.01"
+          min="0"
+          required
+        />
+      </div>
+
+      <div class="grid grid-cols-2 gap-4 pt-4">
+        <button
+          type="button"
+          class="btn-outline"
+          onclick="this.closest('#modal-publicar').remove()"
+        >
+          Cancelar
+        </button>
+        <button type="submit" class="btn-primary w-full">
+          Publicar Diária
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

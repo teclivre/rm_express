@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Empresa - RM Express{% endblock %}
+
+{% block navbar %}
+<nav class="glass fixed top-0 left-0 right-0 z-50 border-b border-slate-200">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="window.location.href='/'">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-200">RM</div>
+        <span class="font-bold text-xl tracking-tight text-slate-900">RM Express</span>
+      </div>
+      <div class="hidden md:flex items-center gap-6">
+        <a href="/empresa" class="text-sm font-medium text-indigo-600">Empresa</a>
+        <a href="/profissional" class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition-colors">Profissional</a>
+      </div>
+      <a href="/login" class="btn-primary text-sm">Sair</a>
+    </div>
+  </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+  <!-- Header -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between mb-8">
+    <div>
+      <h1 class="text-3xl font-bold text-slate-900">Painel da Empresa</h1>
+      <p class="text-slate-600 mt-1">Gerencie suas diárias e profissionais alocados.</p>
+    </div>
+    <button
+      hx-get="/empresa/modal-publicar"
+      hx-target="#modal-container"
+      hx-swap="innerHTML"
+      class="btn-primary flex items-center gap-2"
+    >
+      <i data-lucide="plus-circle" class="w-5 h-5"></i>
+      Publicar Nova Diária
+    </button>
+  </div>
+
+  <!-- Cards Resumo -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <div class="card">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm text-slate-500 font-medium">Vagas Abertas</p>
+          <h3 class="text-2xl font-bold text-slate-900 mt-1" id="count-abertas">0</h3>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600"><i data-lucide="clock" class="w-5 h-5"></i></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm text-slate-500 font-medium">Em Andamento</p>
+          <h3 class="text-2xl font-bold text-slate-900 mt-1" id="count-andamento">0</h3>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600"><i data-lucide="refresh-cw" class="w-5 h-5"></i></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm text-slate-500 font-medium">Concluídas Hoje</p>
+          <h3 class="text-2xl font-bold text-slate-900 mt-1" id="count-concluidas">0</h3>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600"><i data-lucide="check-circle-2" class="w-5 h-5"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lista de Vagas -->
+  <div class="card">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-lg font-bold text-slate-900">Minhas Vagas</h2>
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Última atualização</span>
+        <span class="text-xs text-slate-400" id="ultima-atualizacao">--</span>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-slate-100">
+            <th class="pb-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Função</th>
+            <th class="pb-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Local / Bairro</th>
+            <th class="pb-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Data</th>
+            <th class="pb-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Valor</th>
+            <th class="pb-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="pb-3 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">Ação</th>
+          </tr>
+        </thead>
+        <tbody id="tabela-vagas" class="divide-y divide-slate-100">
+          <!-- Linhas injetadas via HTMX -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<div id="modal-container"></div>
+
+<script>
+// Carrega vagas da empresa via HTMX
+function carregarVagas() {
+  // Placeholder: em produção, chame um endpoint GET filtrado por empresa
+  document.getElementById("ultima-atualizacao").textContent = new Date().toLocaleTimeString("pt-BR");
+}
+carregarVagas();
+setInterval(carregarVagas, 30000);
+</script>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal Publicar Vaga (injetado via HTMX) -->
+{% endblock %}
