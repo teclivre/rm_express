@@ -1,0 +1,19 @@
+{% for vaga in vagas %}
+<div class="premium-card p-4 flex items-center justify-between animate-in">
+    <div>
+        <h3 class="font-bold text-slate-900">{{ vaga.titulo }}</h3>
+        <p class="text-xs text-slate-500">{{ vaga.local }}</p>
+        <p class="text-sm font-semibold text-[#0B5780] mt-1">R$ {{ "%.2f"|format(vaga.valor_final) }}</p>
+    </div>
+    <button
+      hx-post="/profissionais/vagas/{{ vaga.id }}/aceitar"
+      hx-target="#lista-vagas"
+      hx-swap="innerHTML"
+      class="btn-accent text-xs py-1.5 px-3"
+    >
+      Aceitar
+    </button>
+</div>
+{% else %}
+<div class="text-center py-8 text-slate-400 text-sm">Nenhuma vaga disponível no momento.</div>
+{% endfor %}

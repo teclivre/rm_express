@@ -1,62 +1,68 @@
 {% extends "base.html" %}
 
-{% block title %}Meu App - RM Express{% endblock %}
+{% block title %}Meu App - Profissional RM Express{% endblock %}
 
-{% block navbar %}
-<nav class="glass fixed top-0 left-0 right-0 z-50 border-b border-slate-200">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="flex items-center justify-between h-16">
-      <div class="flex items-center gap-3 cursor-pointer" onclick="window.location.href='/'">
-        <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-200">RM</div>
-        <span class="font-bold text-xl tracking-tight text-slate-900">RM Express</span>
-      </div>
-      <div class="hidden md:flex items-center gap-6">
-        <a href="/empresa" class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition-colors">Empresa</a>
-        <a href="/profissional" class="text-sm font-medium text-indigo-600">Profissional</a>
-      </div>
-      <a href="/login" class="btn-primary text-sm">Sair</a>
-    </div>
-  </div>
-</nav>
+{% block portal_tag %}App do Profissional{% endblock %}
+
+{% block logout_button %}
+<form action="/profissional/logout" method="POST" class="inline">
+  <button type="submit" class="btn-ghost text-xs font-semibold text-slate-600 hover:text-red-600 flex items-center gap-1">
+    <i data-lucide="log-out" class="w-4 h-4"></i> Sair do App
+  </button>
+</form>
 {% endblock %}
 
 {% block content %}
 <div class="max-w-md mx-auto px-4 py-8">
 
-  <!-- Header -->
-  <div class="mb-8">
-    <h1 class="text-2xl font-bold text-slate-900">Bem-vindo, Profissional!</h1>
-    <p class="text-slate-600 text-sm mt-1">Encontre diárias próximas de você em São José dos Campos - SP.</p>
-  </div>
-
-  <!-- Vagas Disponíveis -->
-  <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-    <i data-lucide="briefcase" class="w-5 h-5 text-indigo-600"></i>
-    Vagas Disponíveis
-  </h2>
-
-  <div id="lista-vagas" class="space-y-3">
-    <!-- Cards injetados via HTMX -->
-    <div class="text-center py-8 text-slate-500">
-      <i data-lucide="refresh-cw" class="w-6 h-6 mx-auto mb-2 animate-spin"></i>
-      <p class="text-sm">Carregando vagas...</p>
+  <!-- Cabeçalho visual de app nativo -->
+  <div class="mb-10">
+    <div class="flex items-center justify-between mb-3">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Bem-vindo, Profissional!</h1>
+        <p class="text-slate-500 text-sm mt-0.5">Encontre diárias próximas de você em São José dos Campos - SP.</p>
+      </div>
+      <div class="w-10 h-10 rounded-2xl bg-[#F39200] text-white flex items-center justify-center text-sm font-bold shadow-md">
+        P
+      </div>
     </div>
   </div>
 
-  <!-- Mensagem de erro/trava -->
-  <div id="mensagem-erro" class="hidden mt-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-center gap-3">
-    <i data-lucide="alert-circle" class="w-5 h-5"></i>
-    <span id="texto-erro"></span>
+  <!-- Mensagem de erro / Trava de Habitualidade -->
+  <div id="mensagem-erro" class="hidden mb-8 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-3 shadow-sm">
+    <i data-lucide="alert-circle" class="w-5 h-5 text-[#F39200] shrink-0"></i>
+    <span id="texto-erro" class="font-medium"></span>
   </div>
 
-  <!-- Minhas Diárias -->
-  <h2 class="text-lg font-bold text-slate-900 mb-4 mt-12 flex items-center gap-2">
-    <i data-lucide="calendar" class="w-5 h-5 text-indigo-600"></i>
-    Minhas Diárias
+  <!-- Vagas Disponíveis -->
+  <h2 class="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
+    <i data-lucide="briefcase" class="w-5 h-5 text-[#0B5780]"></i>
+    Vagas Disponíveis
   </h2>
 
-  <div id="minhas-diarias" class="space-y-3">
-    <div class="text-center py-8 text-slate-500">
+  <div id="lista-vagas" class="space-y-4 mb-12"
+       hx-get="/profissionais/vagas-partial"
+       hx-trigger="load, every 5s"
+       hx-swap="innerHTML"
+       hx-on::after-request="if(event.detail.xhr.status == 401 || event.detail.xhr.status == 403) { this.removeAttribute('hx-trigger'); }">
+    <div class="text-center py-12">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-[#F39200] mx-auto"></div>
+        <p class="text-xs text-slate-400 mt-2">Buscando oportunidades em tempo real...</p>
+    </div>
+  </div>
+
+  <!-- Minhas Diárias Aceitas -->
+  <h2 class="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
+    <i data-lucide="calendar" class="w-5 h-5 text-[#0B5780]"></i>
+    Minhas Diárias Aceitas
+  </h2>
+
+  <div id="minhas-diarias" class="space-y-4"
+       hx-get="/profissionais/diarias-partial"
+       hx-trigger="load, vagaAceita from:body"
+       hx-swap="innerHTML">
+    <div class="text-center py-12 text-slate-500">
+      <i data-lucide="clock" class="w-6 h-6 mx-auto mb-2 opacity-50"></i>
       <p class="text-sm">Nenhuma diária ativa no momento.</p>
     </div>
   </div>
@@ -64,73 +70,45 @@
 </div>
 
 <script>
-  // Carrega vagas abertas
-  function carregarVagas() {
-    htmx.ajax("GET", "/profissionais/vagas", { target: "#lista-vagas", swap: "innerHTML" });
+document.body.addEventListener("htmx:responseError", function(evt) {
+  let msg = "Não foi possível realizar esta ação.";
+  try {
+    const resp = JSON.parse(evt.detail.xhr.responseText);
+    if (resp.detail) msg = resp.detail;
+  } catch(e) {}
+  
+  const errText = document.getElementById("texto-erro");
+  const errBox = document.getElementById("mensagem-erro");
+  if (errText && errBox) {
+    errText.textContent = msg;
+    errBox.classList.remove("hidden");
+    setTimeout(() => errBox.classList.add("hidden"), 7000);
   }
-  carregarVagas();
+});
 
-  function aceitarVaga(vagaId, profissionalId) {
-    htmx.ajax(
-      "POST",
-      `/profissionais/vagas/${vagaId}/aceitar`,
-      {
-        values: { profissional_id: profissionalId },
-        target: "#lista-vagas",
-        swap: "innerHTML",
-        onError: (xhr) => {
-          const msg = xhr.responseJSON?.detail || "Erro ao aceitar vaga.";
-          document.getElementById("texto-erro").textContent = msg;
-          document.getElementById("mensagem-erro").classList.remove("hidden");
-          setTimeout(() => document.getElementById("mensagem-erro").classList.add("hidden"), 5000);
+function checkIn(vagaId, profissionalId) {
+  if (!navigator.geolocation) {
+    alert("Geolocalização não disponível neste navegador.");
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude } = pos.coords;
+      htmx.ajax(
+        "POST",
+        "/profissionais/checkin",
+        {
+          values: { vaga_id: vagaId, profissional_id: profissionalId, latitude, longitude },
+          target: "#minhas-diarias",
+          swap: "innerHTML"
         }
-      }
-    );
-  }
-
-  function checkIn(vagaId, profissionalId) {
-    // Simulação: em produção, capture geolocation do navegador
-    if (!navigator.geolocation) {
-      alert("Geolocalização não disponível neste navegador.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        htmx.ajax(
-          "POST",
-          "/profissionais/checkin",
-          {
-            values: { vaga_id: vagaId, profissional_id: profissionalId, latitude, longitude },
-            target: "#minhas-diarias",
-            swap: "innerHTML"
-          }
-        );
-      },
-      () => alert("Não foi possível obter sua localização.")
-    );
-  }
-
-  function checkOut(vagaId, profissionalId) {
-    if (!navigator.geolocation) {
-      alert("Geolocalização não disponível neste navegador.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        htmx.ajax(
-          "POST",
-          "/profissionais/checkout",
-          {
-            values: { vaga_id: vagaId, profissional_id: profissionalId, latitude, longitude },
-            target: "#minhas-diarias",
-            swap: "innerHTML"
-          }
-        );
-      },
-      () => alert("Não foi possível obter sua localização.")
-    );
-  }
+      );
+    },
+    () => alert("Não foi possível obter sua localização.")
+  );
+}
 </script>
+{% endblock %}
+
+{% block modals %}
 {% endblock %}
