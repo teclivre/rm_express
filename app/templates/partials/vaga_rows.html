@@ -23,6 +23,7 @@
         {% endif %}
       </span>
       <div class="text-xs text-slate-500 mt-0.5">CPF: {{ vaga.profissional.cpf[:3] }}.{{ vaga.profissional.cpf[3:6] }}.{{ vaga.profissional.cpf[6:9] }}-{{ vaga.profissional.cpf[9:] }}</div>
+      <div class="text-xs text-slate-400 mt-0.5">📞 {{ vaga.profissional.telefone or 'Não informado' }}</div>
       <div class="text-xs text-slate-400 mt-0.5">⭐ {{ "%.1f"|format(vaga.profissional.nota_media) }}</div>
       <div class="text-[10px] text-slate-400 mt-1 italic">Endereço e verificações de segurança em breve</div>
     {% elif vaga.status == 'aceita' %}
