@@ -1,6 +1,5 @@
 from typing import Optional, List, Generator, Union
 from fastapi import Depends, HTTPException, Request, status
-from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
@@ -20,6 +19,14 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+class RedirectException(Exception):
+    """Excecao para redirecionamento em rotas HTML protegidas."""
+
+    def __init__(self, url: str):
+        self.url = url
+        super().__init__(url)
 
 
 # ---------------------------------------------------------------------------
@@ -127,7 +134,7 @@ def exigir_roles_html(roles_permitidos: List[RoleUsuario]):
             redirect_target = "/login?erro=sem_permissao"
 
         if not user or (user.role not in roles_permitidos and user.role != RoleUsuario.super_admin):
-            return RedirectResponse(url=redirect_target, status_code=status.HTTP_303_SEE_OTHER)
+            raise RedirectException(redirect_target)
 
         return user
 

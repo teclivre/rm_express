@@ -3,15 +3,23 @@
     <span>Cotação Dinâmica por Hora</span>
     <span class="text-base text-[#F39200]">R$ {{ "%.2f"|format(resultado.valor_final) }}</span>
   </div>
+  {% set sufixo_dia = "+1d" if resultado.cruzou_meia_noite else "" %}
   <div class="grid grid-cols-2 gap-2 text-xs text-slate-600 pt-1 border-t border-[#0B5780]/10">
-    <div>Horário: <strong class="text-slate-900">{{ resultado.hora_entrada }} – {{ resultado.hora_saida }}</strong></div>
+    <div>Horário: <strong class="text-slate-900">{{ resultado.hora_entrada }} – {{ resultado.hora_saida }}{{ sufixo_dia }}</strong></div>
     <div>Total Horas: <strong class="text-slate-900">{{ resultado.total_horas }}h</strong></div>
     <div>Valor/Hora Base: <strong class="text-slate-900">R$ {{ "%.2f"|format(resultado.valor_hora_base) }}</strong></div>
     <div>Multiplicador: <strong class="text-slate-900">{{ resultado.multiplicador_dinamico }}x</strong></div>
     <div>Adicional Urgência: <strong class="text-slate-900">R$ {{ "%.2f"|format(resultado.adicional_urgencia) }}</strong></div>
     <div>Profissionais SJC: <strong class="text-slate-900">{{ resultado.detalhes_calculo.profissionais_disponiveis_analisados }}</strong></div>
   </div>
+  {% if resultado.cruzou_meia_noite %}
+    <div class="text-[10px] text-orange-600 bg-orange-50/50 border border-orange-100 rounded px-2 py-1 mt-1">
+      ⚠️ Virada de dia detectada: a saída é no dia seguinte (+1d)
+    </div>
+  {% endif %}
   <p class="text-[11px] text-slate-500 italic pt-1">
     Calculado proporcionalmente às {{ resultado.total_horas }}h de turno em São José dos Campos - SP.
   </p>
+  <!-- Campo hidden para garantir envio do total_horas ao salvar (não há input correspondente no form) -->
+  <input type="hidden" name="total_horas" value="{{ resultado.total_horas }}" />
 </div>

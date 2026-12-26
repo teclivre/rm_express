@@ -1,6 +1,6 @@
 {% for vaga in vagas %}
 {% set ref = vaga.aceito_em or vaga.criado_em %}
-{% set ref = ref.replace(tzinfo=None) if getattr(ref, "tzinfo", None) is not None else ref %}
+{% set ref = ref.replace(tzinfo=None) if ref.tzinfo is not none else ref %}
 {% set diff_min = (agora - ref).total_seconds() / 60 if ref and agora else 0 %}
 {% set taxa_aplicavel = round(vaga.valor_final * 0.15, 2) if diff_min > 30 else 0 %}
 <tr id="vaga-{{ vaga.id }}" class="border-b border-slate-100 hover:bg-slate-50/50">

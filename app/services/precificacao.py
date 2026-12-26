@@ -13,22 +13,38 @@ VALORES_BASE_PADRAO = {
 }
 
 
-def calcular_total_horas(hora_entrada: str = "08:00", hora_saida: str = "17:00") -> float:
+def calcular_total_horas(hora_entrada: str = "08:00", hora_saida: str = "17:00") -> dict:
     """
     Calcula o total de horas trabalhadas no turno, suportando jornadas
     noturnas que cruzam a meia-noite (ex: 22:00 às 06:00 = 8.0 horas).
+
+    Valida que hora_entrada e hora_saida estejam completos no formato HH:MM.
+    Retorna dict com total_horas, hora_entrada, hora_saida e cruzou_meia_noite.
     """
+    resultado = {
+        "total_horas": 8.0,
+        "hora_entrada": hora_entrada or "08:00",
+        "hora_saida": hora_saida or "17:00",
+        "cruzou_meia_noite": False,
+    }
     try:
-        h1, m1 = map(int, hora_entrada.strip().split(":"))
-        h2, m2 = map(int, hora_saida.strip().split(":"))
+        if not hora_entrada or not hora_saida:
+            return resultado
+        h1, m1 = map(int, str(hora_entrada).strip().split(":"))
+        h2, m2 = map(int, str(hora_saida).strip().split(":"))
+        if not (0 <= h1 <= 23 and 0 <= m1 <= 59 and 0 <= h2 <= 23 and 0 <= m2 <= 59):
+            return resultado
         m_tot1 = h1 * 60 + m1
         m_tot2 = h2 * 60 + m2
-        if m_tot2 <= m_tot1:
+        cruzou = m_tot2 <= m_tot1
+        if cruzou:
             m_tot2 += 24 * 60  # Cruzou a meia-noite
         diff_min = m_tot2 - m_tot1
-        return round(diff_min / 60.0, 2)
+        resultado["total_horas"] = round(diff_min / 60.0, 2)
+        resultado["cruzou_meia_noite"] = cruzou
     except Exception:
-        return 8.0
+        pass
+    return resultado
 
 
 def calcular_valor_diaria(
@@ -40,10 +56,14 @@ def calcular_valor_diaria(
     hora_saida: str = "17:00",
     vagas_abertas_no_raio: Optional[int] = None,
     profissionais_disponiveis_no_raio: Optional[int] = None,
+    consultar_banco: bool = True,
 ) -> Dict[str, Any]:
     """
     Calcula a tarifa dinâmica por hora e valor final proporcional ao total de horas,
     considerando oferta/demanda e urgência em SJC.
+
+    Quando consultar_banco=False, usa valores padrão para contagens de oferta/demanda
+    em vez de consultar o banco, evitando flutuações no preview de edição.
     """
     regra = db.query(RegraPrecificacao).filter(
         RegraPrecificacao.funcao == funcao,
@@ -59,16 +79,26 @@ def calcular_valor_diaria(
         mult_min = 0.85
         mult_max = 1.80
 
-    total_horas = calcular_total_horas(hora_entrada, hora_saida)
+    horas = calcular_total_horas(hora_entrada, hora_saida)
+    total_horas = horas["total_horas"]
+    cruzou_meia_noite = horas["cruzou_meia_noite"]
+    hora_entrada = horas["hora_entrada"]
+    hora_saida = horas["hora_saida"]
     valor_hora_base = round(valor_diaria_base_8h / 8.0, 2)
     valor_base_calculado = round(valor_hora_base * total_horas, 2)
 
-    if vagas_abertas_no_raio is None:
-        vagas_abertas_no_raio = db.query(Vaga).filter(Vaga.status == "aberta", Vaga.titulo == funcao).count()
+    if consultar_banco:
+        if vagas_abertas_no_raio is None:
+            vagas_abertas_no_raio = db.query(Vaga).filter(Vaga.status == "aberta", Vaga.titulo == funcao).count()
 
-    if profissionais_disponiveis_no_raio is None:
-        profissionais_disponiveis_no_raio = db.query(Profissional).filter(Profissional.status_aprovacao == "verificado").count()
-        if profissionais_disponiveis_no_raio == 0:
+        if profissionais_disponiveis_no_raio is None:
+            profissionais_disponiveis_no_raio = db.query(Profissional).filter(Profissional.status_aprovacao == "verificado").count()
+            if profissionais_disponiveis_no_raio == 0:
+                profissionais_disponiveis_no_raio = 5
+    else:
+        if vagas_abertas_no_raio is None:
+            vagas_abertas_no_raio = 0
+        if profissionais_disponiveis_no_raio is None:
             profissionais_disponiveis_no_raio = 5
 
     demanda_ratio = (vagas_abertas_no_raio + 1) / max(profissionais_disponiveis_no_raio, 1)
@@ -94,6 +124,7 @@ def calcular_valor_diaria(
         "total_horas": total_horas,
         "hora_entrada": hora_entrada,
         "hora_saida": hora_saida,
+        "cruzou_meia_noite": cruzou_meia_noite,
         "multiplicador_dinamico": round(multiplicador_demanda, 2),
         "adicional_urgencia": adicional_urgencia,
         "valor_final": valor_final,

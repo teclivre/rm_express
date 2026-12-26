@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, Depends
+from fastapi import FastAPI, Request, Depends, status
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -10,6 +11,7 @@ from app.routers import auth, admin, empresa, profissional, enderecos
 from app.dependencies import (
     get_current_empresa_required,
     get_current_profissional_required,
+    RedirectException,
 )
 
 templates = Jinja2Templates(directory="app/templates")
@@ -28,6 +30,11 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(RedirectException)
+async def redirect_exception_handler(request: Request, exc: RedirectException):
+    return RedirectResponse(url=exc.url, status_code=status.HTTP_303_SEE_OTHER)
 
 
 @app.get("/")

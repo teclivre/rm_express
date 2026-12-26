@@ -1,4 +1,4 @@
-<!-- Modal Editar Vaga - Injetado via HTMX -->
+<!-- Modal Editar Vaga (partial) - Injetado via HTMX -->
 <div
   id="modal-editar"
   class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
@@ -31,23 +31,64 @@
       <div class="grid grid-cols-2 gap-4">
         <div>
           <label class="block text-sm font-semibold text-slate-700 mb-1.5">Hora Entrada</label>
-          <input type="time" name="hora_entrada" value="{{ vaga.hora_entrada }}" class="input-modern" required />
+          <input type="time" name="hora_entrada" value="{{ vaga.hora_entrada }}" class="input-modern"
+            hx-post="/empresas/vagas/cotar"
+            hx-include="[name='titulo'], [name='hora_entrada'], [name='hora_saida']"
+            hx-target="#cotacao-resultado"
+            hx-swap="innerHTML"
+            hx-trigger="change delay:400ms"
+            hx-sync="closest form:abort"
+            required />
         </div>
         <div>
           <label class="block text-sm font-semibold text-slate-700 mb-1.5">Hora Saída</label>
-          <input type="time" name="hora_saida" value="{{ vaga.hora_saida }}" class="input-modern" required />
+          <input type="time" name="hora_saida" value="{{ vaga.hora_saida }}" class="input-modern"
+            hx-post="/empresas/vagas/cotar"
+            hx-include="[name='titulo'], [name='hora_entrada'], [name='hora_saida']"
+            hx-target="#cotacao-resultado"
+            hx-swap="innerHTML"
+            hx-trigger="change delay:400ms"
+            hx-sync="closest form:abort"
+            required />
         </div>
       </div>
 
-      <div id="cotacao-preview-editar">
-         <div class="p-3 rounded-xl bg-slate-50 text-xs text-slate-500 text-center">Valor atual: R$ {{ "%.2f"|format(vaga.valor_final) }}</div>
+      <!-- Preview Dinâmico de Cotação (único card) -->
+      <div id="cotacao-resultado">
+        <div class="p-3 rounded-xl bg-slate-50 text-xs text-slate-500 text-center">Valor atual: R$ {{ "%.2f"|format(vaga.valor_final) }}</div>
       </div>
 
       <button type="submit" class="btn-primary w-full">Salvar Alterações</button>
     </form>
   </div>
 </div>
+
 <script>
+  // Controle de requisições HTMX fora de ordem para o modal de editar (partial)
+  let requisicaoPendenteEditar = null;
+  let sequenciaRequisicaoEditar = 0;
+
+  document.body.addEventListener("htmx:beforeRequest", function (evt) {
+    const alvo = evt.detail.elt?.getAttribute("hx-target");
+    if (alvo && alvo.includes("cotacao-resultado")) {
+      sequenciaRequisicaoEditar++;
+      const minhaSeq = sequenciaRequisicaoEditar;
+      requisicaoPendenteEditar = minhaSeq;
+      evt.detail.request.seq = minhaSeq;
+    }
+  });
+
+  document.body.addEventListener("htmx:afterRequest", function (evt) {
+    const alvo = evt.detail.elt?.getAttribute("hx-target");
+    if (alvo && alvo.includes("cotacao-resultado")) {
+      // Ignora respostas de requisições antigas (fora de ordem)
+      if (evt.detail.request.seq !== requisicaoPendenteEditar) {
+        return;
+      }
+      requisicaoPendenteEditar = null;
+    }
+  });
+
   function fecharModalEditar() { document.getElementById("modal-editar")?.remove(); }
   lucide.createIcons();
 </script>
