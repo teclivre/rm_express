@@ -1,8 +1,12 @@
 {% for vaga in vagas %}
-<tr class="border-b border-slate-100 hover:bg-slate-50/50">
+{% set ref = vaga.aceito_em or vaga.criado_em %}
+{% set ref = ref.replace(tzinfo=None) if getattr(ref, "tzinfo", None) is not None else ref %}
+{% set diff_min = (agora - ref).total_seconds() / 60 if ref and agora else 0 %}
+{% set taxa_aplicavel = round(vaga.valor_final * 0.15, 2) if diff_min > 30 else 0 %}
+<tr id="vaga-{{ vaga.id }}" class="border-b border-slate-100 hover:bg-slate-50/50">
   <td class="py-4 pl-2 font-medium text-slate-900">{{ vaga.titulo }}</td>
   <td class="py-4 text-slate-600">{{ vaga.local }}</td>
-  <td class="py-4 text-slate-600">{{ vaga.data_vaga.strftime('%d/%m/%Y') if vaga.data_vaga else '--' }}</td>
+  <td class="py-4 text-slate-600">{{ vaga.data_vaga.strftime('%d/%m/%Y') }}</td>
   <td class="py-4 font-bold text-[#0B5780]">R$ {{ "%.2f"|format(vaga.valor_final) }}</td>
   <td class="py-4">
     <span class="badge {% if vaga.status == 'aberta' %}badge-open{% elif vaga.status == 'aceita' %}badge-accepted{% else %}badge-finished{% endif %}">
@@ -30,6 +34,16 @@
         Excluir
       </button>
     </div>
+    {% elif vaga.status == 'aceita' %}
+    <button
+      hx-post="/empresas/vagas/{{ vaga.id }}/cancelar"
+      hx-confirm="Cancelar diária aceita #{{ vaga.id }}? {% if diff_min <= 30 %}Dentro da carência de 30 min - sem taxa.{% else %}Taxa aplicável: R$ {{ '%.2f'|format(taxa_aplicavel) }} (15% sobre o valor final).{% endif %} Confirmar?"
+      hx-target="#tabela-vagas"
+      hx-swap="innerHTML"
+      class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors"
+    >
+      Cancelar
+    </button>
     {% else %}
     <span class="text-xs text-slate-400 font-medium">Alocada</span>
     {% endif %}

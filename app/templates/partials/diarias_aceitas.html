@@ -12,13 +12,26 @@
   </div>
   <div class="flex items-center justify-between pt-2 border-t border-slate-100">
     <span class="text-sm font-bold text-[#0B5780]">R$ {{ "%.2f"|format(diari.valor_final) }}</span>
-    <button
-      type="button"
-      onclick="checkIn({{ diari.id }}, {{ usuario.profissional.id if (usuario and usuario.profissional) else 1 }})"
-      class="btn-accent text-xs py-1.5 px-3 flex items-center gap-1.5"
-    >
-      <i data-lucide="map-pin" class="w-4 h-4"></i> Check-in GPS
-    </button>
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        onclick="checkIn({{ diari.id }}, {{ usuario.profissional.id if (usuario and usuario.profissional) else 1 }})"
+        class="btn-accent text-xs py-1.5 px-3 flex items-center gap-1.5"
+      >
+        <i data-lucide="map-pin" class="w-4 h-4"></i> Check-in GPS
+      </button>
+      {% if diari.status == 'aceita' %}
+      <button
+        hx-post="/profissionais/vagas/{{ diari.id }}/cancelar"
+        hx-confirm="Cancelar esta diária? Até 30 minutos após o aceite não há taxa. Após 30 minutos aplica-se a taxa configurada sobre o valor final. Confirmar?"
+        hx-target="#minhas-diarias"
+        hx-swap="innerHTML"
+        class="btn-outline text-xs py-1.5 px-3 flex items-center gap-1.5 text-amber-700 border-amber-200 hover:bg-amber-50"
+      >
+        <i data-lucide="x-circle" class="w-4 h-4"></i> Cancelar
+      </button>
+      {% endif %}
+    </div>
   </div>
 </div>
 {% else %}

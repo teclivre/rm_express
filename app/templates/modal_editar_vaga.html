@@ -33,7 +33,7 @@
           id="select-funcao-editar"
           class="input-modern"
           hx-post="/empresas/vagas/cotar"
-          hx-include="[name='data_vaga'], [name='local']"
+          hx-include="[name='data_vaga'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
           hx-target="#cotacao-preview-editar"
           hx-trigger="change"
         >
@@ -58,15 +58,33 @@
             value="{{ vaga.data_vaga }}"
             class="input-modern"
             hx-post="/empresas/vagas/cotar"
-            hx-include="[name='titulo'], [name='local']"
+            hx-include="[name='titulo'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
             hx-target="#cotacao-preview-editar"
             hx-trigger="change"
             required
           />
         </div>
-        <div>
-          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Horário</label>
-          <input type="time" name="horario" value="{{ vaga.descricao }}" class="input-modern" required />
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Hora Entrada</label>
+            <input type="time" name="hora_entrada" value="{{ vaga.hora_entrada or '08:00' }}" class="input-modern"
+              hx-post="/empresas/vagas/cotar"
+              hx-include="[name='titulo'], [name='data_vaga'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
+              hx-target="#cotacao-preview-editar"
+              hx-trigger="change"
+              required
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Hora Saída</label>
+            <input type="time" name="hora_saida" value="{{ vaga.hora_saida or '17:00' }}" class="input-modern"
+              hx-post="/empresas/vagas/cotar"
+              hx-include="[name='titulo'], [name='data_vaga'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
+              hx-target="#cotacao-preview-editar"
+              hx-trigger="change"
+              required
+            />
+          </div>
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, time
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
@@ -6,12 +7,19 @@ from sqlalchemy.orm import Session
 from passlib.context import CryptContext
 
 from app.database import get_db
-from app.models import Usuario, Empresa, Profissional, Vaga, AuditLog, RegraPrecificacao, RoleUsuario
+from app.models import Usuario, Empresa, Profissional, Vaga, AuditLog, RegraPrecificacao, RoleUsuario, Checkin
 from app.dependencies import get_current_admin, exigir_roles_html, registrar_auditoria
 
 router = APIRouter(prefix="/admin", tags=["Painel Admin"])
 templates = Jinja2Templates(directory="app/templates")
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+# ---------------------------------------------------------------------------
+# Configuração de cancelamento temporizado (gestão operacional)
+# ---------------------------------------------------------------------------
+MINUTOS_CARENCIA_ADMIN = 30
+TAXA_CANCELAMENTO_ADMIN = 0.15
+ANTECEDENCIA_MINIMA_HORAS = 2
 
 
 @router.get("", response_model=None)
@@ -69,6 +77,97 @@ def admin_operacional(
             "vagas_andamento": vagas_andamento,
             "audit_logs": db.query(AuditLog).order_by(AuditLog.criado_em.desc()).limit(10).all(),
         },
+    )
+
+
+@router.post("/operacional/cancelar-vaga/{vaga_id}")
+def admin_cancelar_vaga(
+    vaga_id: int,
+    request: Request,
+    isento_taxa: Optional[str] = Form(None),
+    justificativa: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.operacional, RoleUsuario.super_admin])),
+):
+    """Cancela uma vaga aceita pela gestão operacional, com janela configurável e isenção de taxa."""
+
+    try:
+        ctx = db.begin_nested() if db.in_transaction() else db.begin()
+        with ctx:
+            vaga = db.query(Vaga).filter(Vaga.id == vaga_id).with_for_update().first()
+            if not vaga:
+                raise HTTPException(status_code=404, detail="Vaga não encontrada.")
+            if vaga.status != "aceita":
+                raise HTTPException(status_code=400, detail="Apenas vagas aceitas podem ser canceladas.")
+
+            profissional_id = vaga.profissional_id
+            empresa_id = vaga.empresa_id
+
+            checkin_existente = db.query(Checkin).filter(Checkin.vaga_id == vaga.id).first()
+            if checkin_existente:
+                raise HTTPException(status_code=400, detail="Não é possível cancelar: já há check-in registrado nesta vaga.")
+
+            # Janela de antecedência mínima do turno (não permite cancelar muito perto do início)
+            if vaga.data_vaga and vaga.hora_entrada:
+                try:
+                    h, m = map(int, str(vaga.hora_entrada).split(":"))
+                    inicio_turno = datetime.combine(vaga.data_vaga, time(h, m))
+                    if datetime.now() - inicio_turno > -timedelta(hours=ANTECEDENCIA_MINIMA_HORAS):
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Não é possível cancelar com menos de {ANTECEDENCIA_MINIMA_HORAS}h de antecedência do turno.",
+                        )
+                except ValueError:
+                    pass
+
+            # Regra de carência configurável
+            referencia = vaga.aceito_em or vaga.criado_em
+            referencia = referencia.replace(tzinfo=None) if getattr(referencia, "tzinfo", None) is not None else referencia
+            diferenca = datetime.now() - referencia
+
+            isento = (isento_taxa == "on")
+            taxa = 0.0
+            if isento:
+                if not justificativa or not justificativa.strip():
+                    raise HTTPException(status_code=400, detail="Justificativa obrigatória para isenção de taxa.")
+                detalhes_taxa = "Isento de taxa"
+            elif diferenca > timedelta(minutes=MINUTOS_CARENCIA_ADMIN):
+                taxa = round(vaga.valor_final * TAXA_CANCELAMENTO_ADMIN, 2)
+                detalhes_taxa = f"Taxa aplicada: R$ {taxa}"
+            else:
+                detalhes_taxa = "Dentro da carência - sem taxa"
+
+            vaga.status = "cancelada"
+            vaga.taxa_cancelamento = taxa
+            vaga.profissional_id = None
+            vaga.aceito_em = None
+            db.commit()
+    except HTTPException as http_ex:
+        db.rollback()
+        raise http_ex
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=f"Erro ao cancelar: {str(e)}")
+
+    detalhes = (
+        f"Vaga #{vaga.id} cancelada pela gestão ({usuario.email}). {detalhes_taxa}."
+        + (f" Justificativa de isenção: {justificativa.strip()}" if isento else "")
+    )
+    registrar_auditoria(
+        db, usuario.id, "CANCELAR_VAGA_GESTAO", "Vaga", vaga.id, detalhes
+    )
+
+    # Listas atualizadas da empresa e do profissional
+    vagas_empresa = (
+        db.query(Vaga).filter(Vaga.empresa_id == empresa_id).order_by(Vaga.criado_em.desc()).all()
+        if empresa_id else []
+    )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/vaga_rows_admin.html",
+        context={"request": request, "vagas": vagas_empresa},
+        headers={"HX-Trigger": "vagaPublicada, vagaAceita"},
     )
 
 

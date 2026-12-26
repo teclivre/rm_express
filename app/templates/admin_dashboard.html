@@ -115,7 +115,32 @@
       </table>
     </div>
   </div>
-  {% endif %}
+
+  <!-- Vagas em Andamento (cancelamento temporizado) -->
+  <div class="premium-card p-6 mt-6">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-bold text-slate-900">Vagas em Andamento</h3>
+      <span class="text-xs text-slate-500">Cancelamento temporizado de diárias aceitas</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-slate-100 text-xs text-slate-500 uppercase font-semibold">
+            <th class="pb-3">Função</th>
+            <th class="pb-3">Local / Bairro</th>
+            <th class="pb-3">Data</th>
+            <th class="pb-3">Valor</th>
+            <th class="pb-3">Status</th>
+            <th class="pb-3 text-right">Ação</th>
+          </tr>
+        </thead>
+        <tbody id="vagas-andamento-rows" class="divide-y divide-slate-50">
+          {% include "partials/vaga_rows_admin.html" with vagas=vagas_andamento %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
 
   {% if setor_ativo == 'comercial' %}
   <!-- Aprovação de Empresas -->

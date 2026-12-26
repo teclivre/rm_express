@@ -67,7 +67,7 @@ def profissional_page(
 # Registra routers da API, Autenticação e Endereços
 app.include_router(auth.router)
 app.include_router(admin.router)
-app.include_router(empresa.router, prefix="/empresas")
+app.include_router(empresa.router)
 app.include_router(profissional.router)
 app.include_router(enderecos.router)
 

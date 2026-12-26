@@ -102,6 +102,10 @@ def main() -> None:
         prof_email = "profissional@rmexpress.com.br"
         if not usuario_existe(db, prof_email):
             u_prof = criar_usuario(db, prof_email, "Prof@1234", RoleUsuario.profissional)
+        else:
+            u_prof = db.query(Usuario).filter(Usuario.email == prof_email).first()
+        prof = db.query(Profissional).filter(Profissional.usuario_id == u_prof.id).first()
+        if not prof:
             prof = Profissional(
                 usuario_id=u_prof.id,
                 nome_completo="João Silva - Profissional",
@@ -112,6 +116,8 @@ def main() -> None:
             db.add(prof)
             db.commit()
             print(f">>> Profissional de teste criado: {prof_email} (CPF: 123.456.789-00)")
+        else:
+            print(f">>> Profissional já existe: {prof_email}")
 
         print("\n>>> Seed e criação de contas concluídos com sucesso!")
 

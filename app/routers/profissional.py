@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.templating import Jinja2Templates
@@ -126,28 +126,57 @@ def cancelar_diaria(
     usuario: Usuario = Depends(get_current_profissional_required),
 ):
     prof = db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
-    vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.profissional_id == prof.id).with_for_update().first()
-    
-    if not vaga: raise HTTPException(status_code=404, detail="Vaga não encontrada.")
-    if vaga.status != "aceita": raise HTTPException(status_code=400, detail="Vaga não pode ser cancelada.")
+    if not prof:
+        raise HTTPException(status_code=404, detail="Perfil de profissional não encontrado.")
 
-    diferenca = datetime.now() - (vaga.aceito_em or datetime.now())
-    taxa = 0.0
-    if diferenca > timedelta(minutes=30):
-        taxa = round(vaga.valor_final * 0.10, 2)
-        vaga.taxa_cancelamento = taxa
+    try:
+        ctx = db.begin_nested() if db.in_transaction() else db.begin()
+        with ctx:
+            vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.profissional_id == prof.id).with_for_update().first()
+            if not vaga:
+                raise HTTPException(status_code=404, detail="Vaga não encontrada.")
+            if vaga.status != "aceita":
+                raise HTTPException(status_code=400, detail="Apenas vagas aceitas podem ser canceladas.")
 
-    vaga.status = "aberta"
-    vaga.profissional_id = None
-    vaga.aceito_em = None
-    db.commit()
+            # Bloquear se já houver check-in ou conclusão
+            checkin_existente = db.query(Checkin).filter(Checkin.vaga_id == vaga.id).first()
+            if checkin_existente:
+                raise HTTPException(status_code=409, detail="Não é possível cancelar: já há check-in registrado nesta vaga.")
 
-    registrar_auditoria(db, usuario.id, "CANCELAR_VAGA", "Vaga", vaga.id, f"Cancelada. Taxa: R$ {taxa}")
-    
+            # Calcular tempo desde aceito_em em UTC consistente
+            agora = datetime.now(timezone.utc)
+            agora_naive = agora.replace(tzinfo=None)
+            aceito_em = vaga.aceito_em
+            if aceito_em and getattr(aceito_em, "tzinfo", None) is not None:
+                aceito_em = aceito_em.replace(tzinfo=None)
+            diferenca = agora_naive - (aceito_em or agora_naive)
+
+            taxa = 0.0
+            if diferenca > timedelta(minutes=30):
+                taxa = round(vaga.valor_final * 0.10, 2)
+            vaga.taxa_cancelamento = taxa
+
+            vaga.status = "aberta"
+            vaga.profissional_id = None
+            vaga.aceito_em = None
+        db.commit()
+    except HTTPException as http_ex:
+        db.rollback()
+        raise http_ex
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=f"Erro ao cancelar: {str(e)}")
+
+    registrar_auditoria(
+        db, usuario.id, "CANCELAR_VAGA", "Vaga", vaga.id,
+        f"Cancelada pelo profissional. Taxa: R$ {taxa}"
+    )
+
+    diarias = db.query(Vaga).filter(Vaga.profissional_id == prof.id, Vaga.status.in_(["aceita", "finalizada"])).order_by(Vaga.aceito_em.desc()).all()
     return templates.TemplateResponse(
         request=request,
         name="partials/diarias_aceitas.html",
-        context={"request": request, "diarias": db.query(Vaga).filter(Vaga.profissional_id == prof.id).all(), "usuario": usuario},
+        context={"request": request, "diarias": diarias, "usuario": usuario},
         headers={"HX-Trigger": "vagaAceita"}
     )
 
@@ -161,6 +190,8 @@ def registrar_checkin(
     usuario: Usuario = Depends(get_current_profissional_required),
 ):
     prof = db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
+    if not prof:
+        raise HTTPException(status_code=404, detail="Perfil de profissional não encontrado para este usuário.")
     vaga = db.query(Vaga).filter(Vaga.id == vaga_id).first()
     if not vaga: raise HTTPException(status_code=404, detail="Vaga não encontrada.")
     

@@ -1,0 +1,40 @@
+{% for vaga in vagas %}
+<tr id="vaga-{{ vaga.id }}" class="border-b border-slate-100 hover:bg-slate-50/50">
+  <td class="py-4 pl-2 font-medium text-slate-900">{{ vaga.titulo }}</td>
+  <td class="py-4 text-slate-600">{{ vaga.local }}</td>
+  <td class="py-4 text-slate-600">{{ vaga.data_vaga.strftime('%d/%m/%Y') }}</td>
+  <td class="py-4 font-bold text-[#0B5780]">R$ {{ "%.2f"|format(vaga.valor_final) }}</td>
+  <td class="py-4">
+    <span class="badge {% if vaga.status == 'aberta' %}badge-open{% elif vaga.status == 'aceita' %}badge-accepted{% else %}badge-finished{% endif %}">
+      <span class="dot"></span> {{ vaga.status }}
+    </span>
+  </td>
+  <td class="py-4 text-right pr-2">
+    {% if vaga.status == 'aberta' and not vaga.profissional_id %}
+    <span class="text-xs text-slate-400 font-medium">Aberta</span>
+    {% elif vaga.status == 'aceita' %}
+    <form
+      hx-post="/admin/operacional/cancelar-vaga/{{ vaga.id }}"
+      hx-confirm="Cancelar esta diária aceita? A taxa será aplicada conforme a janela de carência, salvo isenção."
+      hx-target="#vagas-andamento-rows"
+      hx-swap="innerHTML"
+      class="flex flex-col sm:flex-row gap-2 items-end"
+    >
+      <div class="flex items-center gap-1">
+        <input type="checkbox" name="isento_taxa" value="on" id="isento-{{ vaga.id }}" class="form-checkbox"/>
+        <label for="isento-{{ vaga.id }}" class="text-xs text-slate-600">Isento de taxa</label>
+      </div>
+      <input
+        type="text"
+        name="justificativa"
+        placeholder="Justificativa (obrigatória se isento)"
+        class="input-modern text-xs w-40 sm:w-48"
+      />
+      <button type="submit" class="btn-xs text-xs font-semibold px-2 py-1 rounded bg-amber-50 text-amber-700 hover:bg-amber-100">Cancelar</button>
+    </form>
+    {% else %}
+    <span class="text-xs text-slate-400 font-medium">--</span>
+    {% endif %}
+  </td>
+</tr>
+{% endfor %}
