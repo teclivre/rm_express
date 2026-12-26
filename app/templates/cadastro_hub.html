@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B5780" />
+  <title>Cadastro - RM Express</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ["Inter", "sans-serif"] },
+          colors: {
+            brand: { DEFAULT: "#0B5780", dark: "#09476b", light: "#e6f0f5" },
+            accent: { DEFAULT: "#F39200", hover: "#d98200" },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body { font-family: "Inter", sans-serif; background: #F8FAFC; color: #0F172A; }
+    .portal-card {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 1.25rem;
+      box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.08); transition: all 200ms ease;
+    }
+    .portal-card:hover {
+      box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1); transform: translateY(-3px);
+      border-color: #0B5780;
+    }
+    .btn-portal {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+      width: 100%; padding: 0.75rem 1.25rem; border-radius: 0.75rem; font-weight: 600;
+      font-size: 0.875rem; text-decoration: none; transition: all 150ms ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased">
+
+  <!-- Top bar -->
+  <header class="py-6 px-8 border-b border-slate-200 bg-white/80 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="window.location.href='/'">
+        <img src="/static/img/logo-rm-express.png" alt="RM Express" class="h-10 w-auto object-contain" />
+        <span class="font-bold text-xl tracking-tight text-slate-900">RM Express</span>
+      </div>
+      <a href="/login" class="text-xs font-semibold text-[#0B5780] hover:text-[#09476b]">
+        Já tem conta? Entrar <i data-lucide="arrow-right" class="w-3 h-3 ml-1"></i>
+      </a>
+    </div>
+  </header>
+
+  <!-- Content Hub -->
+  <main class="flex-1 max-w-6xl mx-auto w-full px-4 py-12 flex flex-col justify-center">
+    <div class="text-center mb-12">
+      <h1 class="text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">Cadastre-se</h1>
+      <p class="text-slate-500 mt-2 text-base">Escolha o tipo de cadastro para começar a usar o RM Express.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+      
+      <!-- Card Empresa -->
+      <div class="portal-card p-8 flex flex-col justify-between">
+        <div>
+          <div class="w-12 h-12 rounded-2xl bg-[#0B5780]/10 text-[#0B5780] flex items-center justify-center mb-6">
+            <i data-lucide="building-2" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-xl font-bold text-slate-900 mb-2">Cadastro Empresa</h2>
+          <p class="text-slate-500 text-sm leading-relaxed mb-6">
+            Para empresas contratantes publicarem diárias, acompanharem alocações e gerenciarem seu perfil corporativo.
+          </p>
+        </div>
+        <a href="/cadastro/empresa" class="btn-portal bg-[#0B5780] text-white hover:bg-[#09476b]">
+          Cadastrar Empresa <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </a>
+      </div>
+
+      <!-- Card Profissional -->
+      <div class="portal-card p-8 flex flex-col justify-between border-t-4 border-t-[#F39200]">
+        <div>
+          <div class="w-12 h-12 rounded-2xl bg-[#F39200]/10 text-[#F39200] flex items-center justify-center mb-6">
+            <i data-lucide="user-check" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-xl font-bold text-slate-900 mb-2">Cadastro Profissional</h2>
+          <p class="text-slate-500 text-sm leading-relaxed mb-6">
+            Para profissionais verificados aceitarem oportunidades de trabalho e gerenciarem seu perfil profissional.
+          </p>
+        </div>
+        <a href="/cadastro/profissional" class="btn-portal bg-[#F39200] text-white hover:bg-[#d98200]">
+          Cadastrar Profissional <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </a>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="py-6 border-t border-slate-200 text-center text-xs text-slate-400">
+    RM Facilities • RM Express v0.1.0 • São José dos Campos - SP
+  </footer>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>

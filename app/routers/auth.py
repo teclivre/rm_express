@@ -14,6 +14,7 @@ from app.dependencies import (
     get_current_admin,
     get_current_empresa,
     get_current_profissional,
+    registrar_auditoria,
 )
 
 router = APIRouter(tags=["Autenticação"])
@@ -212,3 +213,133 @@ def logout_all():
     response.delete_cookie(COOKIE_EMPRESA)
     response.delete_cookie(COOKIE_PROFISSIONAL)
     return response
+
+
+# ---------------------------------------------------------------------------
+# Cadastro / Registro
+# ---------------------------------------------------------------------------
+@router.get("/cadastro")
+def cadastro_hub(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="cadastro_hub.html",
+        context={"request": request},
+    )
+
+
+@router.get("/cadastro/empresa")
+def cadastro_empresa_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="cadastro_empresa.html",
+        context={"request": request},
+    )
+
+
+@router.get("/cadastro/profissional")
+def cadastro_profissional_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="cadastro_profissional.html",
+        context={"request": request},
+    )
+
+
+@router.post("/cadastro/empresa")
+def cadastro_empresa(
+    request: Request,
+    email: str = Form(...),
+    senha: str = Form(...),
+    razao_social: str = Form(...),
+    cnpj: str = Form(...),
+    nome_fantasia: Optional[str] = Form(None),
+    telefone: Optional[str] = Form(None),
+    endereco: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+):
+    if db.query(Usuario).filter(Usuario.email == email.strip()).first():
+        return templates.TemplateResponse(
+            request=request,
+            name="cadastro_empresa.html",
+            context={"request": request, "erro_msg": "E-mail já cadastrado."},
+        )
+    if db.query(Empresa).filter(Empresa.cnpj == cnpj.strip()).first():
+        return templates.TemplateResponse(
+            request=request,
+            name="cadastro_empresa.html",
+            context={"request": request, "erro_msg": "CNPJ já cadastrado."},
+        )
+
+    usuario = Usuario(
+        email=email.strip(),
+        senha_hash=pwd_context.hash(senha),
+        role=RoleUsuario.empresa,
+        ativo=True,
+    )
+    db.add(usuario)
+    db.commit()
+    db.refresh(usuario)
+
+    empresa = Empresa(
+        usuario_id=usuario.id,
+        razao_social=razao_social.strip(),
+        cnpj=cnpj.strip(),
+        nome_fantasia=nome_fantasia.strip() if nome_fantasia else None,
+        telefone=telefone.strip() if telefone else None,
+        endereco=endereco.strip() if endereco else None,
+        status_aprovacao="pendente",
+    )
+    db.add(empresa)
+    db.commit()
+
+    registrar_auditoria(db, usuario.id, "CADASTRAR_EMPRESA", "Empresa", empresa.id, "Empresa cadastrada")
+
+    return RedirectResponse(url="/empresa/login?cadastro=sucesso", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/cadastro/profissional")
+def cadastro_profissional(
+    request: Request,
+    email: str = Form(...),
+    senha: str = Form(...),
+    nome_completo: str = Form(...),
+    cpf: str = Form(...),
+    telefone: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+):
+    if db.query(Usuario).filter(Usuario.email == email.strip()).first():
+        return templates.TemplateResponse(
+            request=request,
+            name="cadastro_profissional.html",
+            context={"request": request, "erro_msg": "E-mail já cadastrado."},
+        )
+    if db.query(Profissional).filter(Profissional.cpf == cpf.strip()).first():
+        return templates.TemplateResponse(
+            request=request,
+            name="cadastro_profissional.html",
+            context={"request": request, "erro_msg": "CPF já cadastrado."},
+        )
+
+    usuario = Usuario(
+        email=email.strip(),
+        senha_hash=pwd_context.hash(senha),
+        role=RoleUsuario.profissional,
+        ativo=True,
+    )
+    db.add(usuario)
+    db.commit()
+    db.refresh(usuario)
+
+    profissional = Profissional(
+        usuario_id=usuario.id,
+        nome_completo=nome_completo.strip(),
+        cpf=cpf.strip(),
+        telefone=telefone.strip() if telefone else None,
+        status_aprovacao="pendente_docs",
+    )
+    db.add(profissional)
+    db.commit()
+
+    registrar_auditoria(db, usuario.id, "CADASTRAR_PROFISSIONAL", "Profissional", profissional.id, "Profissional cadastrado")
+
+    return RedirectResponse(url="/profissional/login?cadastro=sucesso", status_code=status.HTTP_303_SEE_OTHER)
