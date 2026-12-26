@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.models import Empresa, Vaga, Usuario, Checkin, RoleUsuario
@@ -120,7 +120,7 @@ def publicar_vaga(request: Request, titulo: str = Form(...), local: str = Form(.
         except Exception:
             logger.exception("Erro ao registrar auditoria de publicação de vaga")
         
-        vagas = db.query(Vaga).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
+        vagas = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
         return templates.TemplateResponse(request=request, name="partials/vaga_rows.html", context={"request": request, "vagas": vagas, "agora": datetime.now(timezone.utc).replace(tzinfo=None)}, headers={"HX-Trigger": "vagaPublicada"})
     except HTTPException:
         db.rollback()
@@ -172,7 +172,7 @@ def salvar_edicao_vaga(vaga_id: int, request: Request, titulo: str = Form(...), 
     db.commit()
 
     registrar_auditoria(db, usuario.id, "EDITAR_VAGA", "Vaga", vaga.id, "Vaga editada")
-    vagas = db.query(Vaga).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
+    vagas = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
     return templates.TemplateResponse(request=request, name="partials/vaga_rows.html", context={"request": request, "vagas": vagas, "agora": datetime.now(timezone.utc).replace(tzinfo=None)}, headers={"HX-Trigger": "vagaPublicada"})
 
 @router.post("/vagas/{vaga_id}/excluir")
@@ -191,7 +191,7 @@ def excluir_vaga(vaga_id: int, request: Request, db: Session = Depends(get_db), 
     db.commit()
     registrar_auditoria(db, usuario.id, "CANCELAR_VAGA", "Vaga", vaga.id, f"Vaga cancelada. Taxa: R$ {taxa}")
 
-    vagas = db.query(Vaga).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
+    vagas = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
     return templates.TemplateResponse(request=request, name="partials/vaga_rows.html", context={"request": request, "vagas": vagas, "agora": datetime.now(timezone.utc).replace(tzinfo=None)}, headers={"HX-Trigger": "vagaPublicada"})
 
 @router.post("/vagas/{vaga_id}/cancelar")
@@ -240,7 +240,7 @@ def cancelar_vaga_aceita(vaga_id: int, request: Request, db: Session = Depends(g
         f"Vaga #{vaga.id} cancelada pela empresa. Taxa: R$ {taxa}",
     )
 
-    vagas = db.query(Vaga).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
+    vagas = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
     return templates.TemplateResponse(
         request=request,
         name="partials/vaga_rows.html",
@@ -254,5 +254,5 @@ def listar_vagas_tabela(request: Request, db: Session = Depends(get_db), usuario
     empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
     if not empresa and usuario.role == RoleUsuario.super_admin:
         empresa = db.query(Empresa).first()
-    vagas = db.query(Vaga).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all() if empresa else []
+    vagas = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all() if empresa else []
     return templates.TemplateResponse(request=request, name="partials/vaga_rows.html", context={"request": request, "vagas": vagas, "agora": datetime.now(timezone.utc).replace(tzinfo=None)})

@@ -13,6 +13,13 @@
       <span class="dot"></span> {{ vaga.status }}
     </span>
   </td>
+  <td class="py-4 text-slate-600">
+    {% if vaga.status == 'aceita' and vaga.profissional %}
+      {{ vaga.profissional.nome_completo }}
+    {% elif vaga.status == 'aceita' %}
+      Profissional não identificado
+    {% endif %}
+  </td>
   <td class="py-4 text-right pr-2">
     {% if vaga.status == 'aberta' and not vaga.profissional_id %}
     <div class="flex items-center justify-end gap-2">

@@ -91,12 +91,13 @@
             <th class="pb-3">Data</th>
             <th class="pb-3">Valor</th>
             <th class="pb-3">Status</th>
+            <th class="pb-3">Profissional</th>
             <th class="pb-3 text-right pr-2">Ações</th>
           </tr>
         </thead>
         <tbody id="tabela-vagas" class="divide-y divide-slate-50"
                hx-get="/empresas/vagas-tabela"
-               hx-trigger="load, vagaPublicada from:body">
+               hx-trigger="load, vagaPublicada, vagaAceita from:body">
           <!-- Linhas injetadas via HTMX -->
         </tbody>
       </table>
