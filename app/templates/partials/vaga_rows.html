@@ -61,6 +61,10 @@
     >
       Cancelar
     </button>
+    {% elif vaga.status == 'cancelada' %}
+    <span class="text-xs text-red-600 font-medium">Cancelada</span>
+    {% elif vaga.status == 'finalizada' %}
+    <span class="text-xs text-emerald-600 font-medium">Concluída</span>
     {% else %}
     <span class="text-xs text-slate-400 font-medium">Alocada</span>
     {% endif %}
