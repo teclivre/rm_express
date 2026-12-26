@@ -13,9 +13,18 @@
       <span class="dot"></span> {{ vaga.status }}
     </span>
   </td>
-  <td class="py-4 text-slate-600">
+  <td class="py-4 text-slate-600" style="min-width: 180px;">
     {% if vaga.status == 'aceita' and vaga.profissional %}
-      {{ vaga.profissional.nome_completo }}
+      <div class="font-medium text-slate-900" title="{{ vaga.profissional.nome_completo }}">{{ vaga.profissional.nome_completo }}</div>
+      <span class="badge {% if vaga.profissional.status_aprovacao == 'verificado' %}badge-verified{% elif vaga.profissional.status_aprovacao == 'pendente_docs' %}badge-pending{% else %}badge-suspended{% endif %} text-xs ml-1">
+        {% if vaga.profissional.status_aprovacao == 'verificado' %}Verificado
+        {% elif vaga.profissional.status_aprovacao == 'pendente_docs' %}Pendente
+        {% else %}Suspenso
+        {% endif %}
+      </span>
+      <div class="text-xs text-slate-500 mt-0.5">CPF: {{ vaga.profissional.cpf[:3] }}.{{ vaga.profissional.cpf[3:6] }}.{{ vaga.profissional.cpf[6:9] }}-{{ vaga.profissional.cpf[9:] }}</div>
+      <div class="text-xs text-slate-400 mt-0.5">⭐ {{ "%.1f"|format(vaga.profissional.nota_media) }}</div>
+      <div class="text-[10px] text-slate-400 mt-1 italic">Endereço e verificações de segurança em breve</div>
     {% elif vaga.status == 'aceita' %}
       Profissional não identificado
     {% endif %}
