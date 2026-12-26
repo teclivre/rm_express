@@ -21,15 +21,20 @@
       <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Painel da Empresa</h1>
       <p class="text-slate-500 mt-1.5">Gerencie suas diárias e profissionais alocados em São José dos Campos - SP.</p>
     </div>
-    <button
-      hx-get="/empresas/modal-publicar"
-      hx-target="#modal-container"
-      hx-swap="innerHTML"
-      class="btn-accent flex items-center gap-2 ml-auto md:ml-0 mt-4 md:mt-0"
-    >
-      <i data-lucide="plus-circle" class="w-5 h-5"></i>
-      Publicar Nova Diária
-    </button>
+    <div class="flex items-center gap-3">
+      <a href="/empresas/perfil" class="btn-ghost flex items-center gap-2 text-sm">
+        <i data-lucide="user" class="w-4 h-4"></i> Meu Perfil
+      </a>
+      <button
+        hx-get="/empresas/modal-publicar"
+        hx-target="#modal-container"
+        hx-swap="innerHTML"
+        class="btn-accent flex items-center gap-2 ml-auto md:ml-0 mt-4 md:mt-0"
+      >
+        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+        Publicar Nova Diária
+      </button>
+    </div>
   </div>
 
   <!-- Cards Resumo (KPIs) -->
@@ -129,7 +134,7 @@ function atualizarKPIs() {
       const statusCell = row.querySelector("td:nth-child(5)");
       if (!statusCell) return;
       const statusText = statusCell.textContent || "";
-      if (statusText.includes("aberta") || statusText.includes("aberta")) abertas++;
+      if (statusText.includes("aberta")) abertas++;
       else if (statusText.includes("aceita")) andamento++;
       else if (statusText.includes("finalizada") || statusText.includes("concluída")) concluidas++;
       else if (statusText.includes("cancelada")) canceladas++;
@@ -159,5 +164,4 @@ atualizarKPIs();
 </script>
 {% endblock %}
 
-{% block modals %}
-{% endblock %}
+{% block modals %}{% endblock %}

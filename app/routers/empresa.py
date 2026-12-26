@@ -2,7 +2,7 @@ import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session, joinedload
 
@@ -246,6 +246,88 @@ def cancelar_vaga_aceita(vaga_id: int, request: Request, db: Session = Depends(g
         name="partials/vaga_rows.html",
         context={"request": request, "vagas": vagas, "agora": datetime.now(timezone.utc).replace(tzinfo=None)},
         headers={"HX-Trigger": "vagaPublicada, vagaAceita"},
+    )
+
+
+@router.get("/perfil")
+def perfil_empresa(
+    request: Request,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_current_empresa_required),
+):
+    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
+    if not empresa:
+        if usuario.role == RoleUsuario.super_admin:
+            empresa = db.query(Empresa).first()
+        if not empresa:
+            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+    return templates.TemplateResponse(
+        request=request,
+        name="empresa_perfil.html",
+        context={"request": request, "empresa": empresa, "usuario": usuario},
+    )
+
+
+@router.get("/perfil/editar")
+def editar_perfil_empresa(
+    request: Request,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_current_empresa_required),
+):
+    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
+    if not empresa:
+        if usuario.role == RoleUsuario.super_admin:
+            empresa = db.query(Empresa).first()
+        if not empresa:
+            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+    return templates.TemplateResponse(
+        request=request,
+        name="empresa_perfil_editar.html",
+        context={"request": request, "empresa": empresa, "usuario": usuario},
+    )
+
+
+@router.post("/perfil/editar")
+def salvar_edicao_perfil_empresa(
+    request: Request,
+    razao_social: str = Form(...),
+    cnpj: str = Form(...),
+    nome_fantasia: Optional[str] = Form(None),
+    telefone: Optional[str] = Form(None),
+    endereco: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_current_empresa_required),
+):
+    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
+    if not empresa:
+        if usuario.role == RoleUsuario.super_admin:
+            empresa = db.query(Empresa).first()
+        if not empresa:
+            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+
+    # Verificar se CNPJ já está em uso por outra empresa
+    if cnpj != empresa.cnpj:
+        existente = db.query(Empresa).filter(Empresa.cnpj == cnpj).first()
+        if existente:
+            return JSONResponse(
+                content={"detail": "CNPJ já está cadastrado para outra empresa."},
+                status_code=400,
+            )
+
+    empresa.razao_social = razao_social
+    empresa.cnpj = cnpj
+    empresa.nome_fantasia = nome_fantasia
+    empresa.telefone = telefone
+    empresa.endereco = endereco
+    db.commit()
+
+    registrar_auditoria(
+        db, usuario.id, "EDITAR_PERFIL_EMPRESA", "Empresa", empresa.id, "Perfil da empresa editado"
+    )
+
+    return HTMLResponse(
+        content="<div class='text-green-600 text-sm font-medium p-4'>Dados atualizados com sucesso!</div>",
+        headers={"HX-Trigger": "perfilAtualizado"},
     )
 
 
