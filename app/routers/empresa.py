@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Empresa, Vaga, Usuario, Checkin
+from app.models import Empresa, Vaga, Usuario, Checkin, RoleUsuario
 from app.dependencies import get_current_empresa_required, registrar_auditoria
 from app.services.precificacao import calcular_valor_diaria
 
@@ -47,10 +47,14 @@ def publicar_vaga(request: Request, titulo: str = Form(...), local: str = Form(.
     try:
         empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
         if not empresa:
-            return JSONResponse(
-                content={"detail": "Empresa não encontrada para este usuário."},
-                status_code=400,
-            )
+            # Super admin pode testar com a primeira empresa disponível
+            if usuario.role == RoleUsuario.super_admin:
+                empresa = db.query(Empresa).first()
+            if not empresa:
+                return JSONResponse(
+                    content={"detail": "Empresa não encontrada para este usuário."},
+                    status_code=400,
+                )
         
         # Validação de data (mesmo comportamento do endpoint /cotar)
         try:
@@ -130,7 +134,10 @@ def publicar_vaga(request: Request, titulo: str = Form(...), local: str = Form(.
 def modal_editar_vaga(vaga_id: int, request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
     empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
     if not empresa:
-        raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+        if usuario.role == RoleUsuario.super_admin:
+            empresa = db.query(Empresa).first()
+        if not empresa:
+            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
     vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.empresa_id == empresa.id).first()
     if not vaga: raise HTTPException(status_code=404, detail="Vaga não encontrada.")
     return templates.TemplateResponse(request=request, name="modal_editar_vaga.html", context={"request": request, "vaga": vaga})
@@ -139,7 +146,10 @@ def modal_editar_vaga(vaga_id: int, request: Request, db: Session = Depends(get_
 def salvar_edicao_vaga(vaga_id: int, request: Request, titulo: str = Form(...), local: str = Form(...), numero: Optional[str] = Form(None), bairro: Optional[str] = Form(None), cep: Optional[str] = Form(None), latitude: Optional[str] = Form(None), longitude: Optional[str] = Form(None), data_vaga: str = Form(...), hora_entrada: Optional[str] = Form("08:00"), hora_saida: Optional[str] = Form("17:00"), descricao: Optional[str] = Form(None), db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
     empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
     if not empresa:
-        raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+        if usuario.role == RoleUsuario.super_admin:
+            empresa = db.query(Empresa).first()
+        if not empresa:
+            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
     vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.empresa_id == empresa.id).first()
     if not vaga: raise HTTPException(status_code=404, detail="Vaga não encontrada.")
     
@@ -169,7 +179,10 @@ def salvar_edicao_vaga(vaga_id: int, request: Request, titulo: str = Form(...), 
 def excluir_vaga(vaga_id: int, request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
     empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
     if not empresa:
-        raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+        if usuario.role == RoleUsuario.super_admin:
+            empresa = db.query(Empresa).first()
+        if not empresa:
+            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
     vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.empresa_id == empresa.id).first()
     if not vaga or vaga.status != "aberta": raise HTTPException(status_code=400, detail="Vaga não pode ser excluída.")
     
@@ -185,7 +198,10 @@ def excluir_vaga(vaga_id: int, request: Request, db: Session = Depends(get_db), 
 def cancelar_vaga_aceita(vaga_id: int, request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
     empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
     if not empresa:
-        raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+        if usuario.role == RoleUsuario.super_admin:
+            empresa = db.query(Empresa).first()
+        if not empresa:
+            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
 
     try:
         vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.empresa_id == empresa.id).with_for_update().first()
@@ -236,5 +252,7 @@ def cancelar_vaga_aceita(vaga_id: int, request: Request, db: Session = Depends(g
 @router.get("/vagas-tabela")
 def listar_vagas_tabela(request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
     empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
+    if not empresa and usuario.role == RoleUsuario.super_admin:
+        empresa = db.query(Empresa).first()
     vagas = db.query(Vaga).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all() if empresa else []
     return templates.TemplateResponse(request=request, name="partials/vaga_rows.html", context={"request": request, "vagas": vagas, "agora": datetime.now(timezone.utc).replace(tzinfo=None)})
