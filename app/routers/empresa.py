@@ -209,10 +209,17 @@ def publicar_vaga(
             logger.exception("Erro ao registrar auditoria de publicação de vaga")
 
         vagas = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
+        total_valor = sum(v.valor_final for v in vagas) if vagas else 0.0
         return templates.TemplateResponse(
             request=request,
             name="partials/vaga_rows.html",
-            context={"request": request, "vagas": vagas, "agora": datetime.now(timezone.utc).replace(tzinfo=None)},
+            context={
+                "request": request,
+                "vagas": vagas,
+                "total_valor": total_valor,
+                "status_filtro": "aberta",
+                "agora": datetime.now(timezone.utc).replace(tzinfo=None),
+            },
             headers={"HX-Trigger": "vagaPublicada"},
         )
     except HTTPException:
