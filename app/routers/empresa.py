@@ -94,6 +94,11 @@ def publicar_vaga(
                         status_code=400,
                     )
         else:
+            if not data_vaga:
+                return JSONResponse(
+                    content={"detail": "Pelo menos uma data deve ser informada."},
+                    status_code=400,
+                )
             try:
                 datas.append(date.fromisoformat(data_vaga.strip()))
             except Exception:
@@ -420,12 +425,53 @@ def salvar_edicao_perfil_empresa(
 
 
 @router.get("/vagas-tabela")
-def listar_vagas_tabela(request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
+def listar_vagas_tabela(
+    request: Request,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_current_empresa_required),
+    status: Optional[str] = None,
+):
     empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
     if not empresa and usuario.role == RoleUsuario.super_admin:
         empresa = db.query(Empresa).first()
-    vagas = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all() if empresa else []
-    return templates.TemplateResponse(request=request, name="partials/vaga_rows.html", context={"request": request, "vagas": vagas, "agora": datetime.now(timezone.utc).replace(tzinfo=None)})
+
+    if not empresa:
+        vagas = []
+        total_valor = 0.0
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/vaga_rows.html",
+            context={
+                "request": request,
+                "vagas": vagas,
+                "total_valor": total_valor,
+                "status_filtro": status or "aberta",
+                "agora": datetime.now(timezone.utc).replace(tzinfo=None),
+            },
+        )
+
+    query = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id)
+
+    # Default: mostrar apenas vagas abertas quando não houver filtro
+    if status is None:
+        query = query.filter(Vaga.status == "aberta")
+    elif status != "todas":
+        query = query.filter(Vaga.status == status)
+
+    vagas = query.order_by(Vaga.criado_em.desc()).all()
+    total_valor = sum(v.valor_final for v in vagas) if vagas else 0.0
+
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/vaga_rows.html",
+        context={
+            "request": request,
+            "vagas": vagas,
+            "total_valor": total_valor,
+            "status_filtro": status or "aberta",
+            "agora": datetime.now(timezone.utc).replace(tzinfo=None),
+        },
+    )
 
 
 @router.get("/config/taxa-cancelamento")

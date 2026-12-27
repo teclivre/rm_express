@@ -98,6 +98,50 @@
       </div>
     </div>
 
+    <!-- Filtros de Status -->
+    <div class="flex flex-wrap gap-2 mb-6">
+      <button
+        hx-get="/empresas/vagas-tabela?status=todas"
+        hx-target="#tabela-vagas"
+        hx-swap="innerHTML"
+        class="btn btn-xs {% if status_filtro == 'todas' %}btn-primary{% else %}btn-outline{% endif %}"
+      >
+        Todas
+      </button>
+      <button
+        hx-get="/empresas/vagas-tabela?status=aberta"
+        hx-target="#tabela-vagas"
+        hx-swap="innerHTML"
+        class="btn btn-xs {% if status_filtro == 'aberta' %}btn-primary{% else %}btn-outline{% endif %}"
+      >
+        Abertas
+      </button>
+      <button
+        hx-get="/empresas/vagas-tabela?status=aceita"
+        hx-target="#tabela-vagas"
+        hx-swap="innerHTML"
+        class="btn btn-xs {% if status_filtro == 'aceita' %}btn-primary{% else %}btn-outline{% endif %}"
+      >
+        Andamento
+      </button>
+      <button
+        hx-get="/empresas/vagas-tabela?status=finalizada"
+        hx-target="#tabela-vagas"
+        hx-swap="innerHTML"
+        class="btn btn-xs {% if status_filtro == 'finalizada' %}btn-primary{% else %}btn-outline{% endif %}"
+      >
+        Concluídas
+      </button>
+      <button
+        hx-get="/empresas/vagas-tabela?status=cancelada"
+        hx-target="#tabela-vagas"
+        hx-swap="innerHTML"
+        class="btn btn-xs {% if status_filtro == 'cancelada' %}btn-primary{% else %}btn-outline{% endif %}"
+      >
+        Canceladas
+      </button>
+    </div>
+
     <div class="overflow-x-auto">
       <table class="table table-zebra w-full">
         <thead>

@@ -87,7 +87,7 @@
 {% if vagas %}
 <tr class="bg-slate-50 font-bold border-t-2 border-[#0B5780] animate-in fade-in duration-200">
   <td class="py-4 pl-2" colspan="3">Total das diárias</td>
-  <td class="py-4 text-[#0B5780]">R$ {{ "%.2f"|format(vagas | sum(attribute='valor_final')) }}</td>
+  <td class="py-4 text-[#0B5780]">R$ {{ "%.2f"|format(total_valor) }}</td>
   <td class="py-4"></td>
   <td class="py-4 text-right">{{ vagas | length }} diária{{ 's' if vagas | length > 1 else '' }}</td>
 </tr>
