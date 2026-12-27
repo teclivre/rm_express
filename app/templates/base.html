@@ -14,6 +14,7 @@
   <script src="https://unpkg.com/htmx.org@1.9.10"></script>
   <link rel="manifest" href="/static/manifest.json" />
   <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png" />
+  <link rel="stylesheet" href="/static/css/rm-express-theme.css" />
 
   <script>
     tailwind.config = {
@@ -206,26 +207,29 @@
       lucide.createIcons(event.detail.elt);
     });
 
-    /* Adicionar classe page-transition ao main apos requisicoes HTMX */
-    document.addEventListener("htmx:afterSwap", (event) => {
-      const main = document.querySelector("main");
-      if (main) {
-        main.classList.remove("page-transition");
-        void main.offsetWidth; // trigger reflow
-        main.classList.add("page-transition");
+    /* HTMX: fade-out nas linhas antigas antes de trocar o conteudo da tabela */
+    document.addEventListener("htmx:beforeSwap", (event) => {
+      const target = event.detail.target;
+      if (target && target.id === "tabela-vagas") {
+        target.querySelectorAll("tr").forEach((row) => {
+          row.classList.add("tr-fade-out");
+        });
       }
+    });
 
-      /* Animar apenas as novas linhas de tabela (item-level transition, sem piscar a tela inteira) */
+    /* HTMX: fade-in apenas nas novas linhas apos a troca (item-level, sem piscar a tela inteira) */
+    document.addEventListener("htmx:afterSwap", (event) => {
       const target = event.detail.elt;
-      if (target) {
+      if (target && target.id === "tabela-vagas") {
         const newRows = target.querySelectorAll("tr");
         newRows.forEach((row, idx) => {
           row.classList.add("tr-fade-in");
-          // Remove a classe depois da animacao para permitir re-animacao futura
           setTimeout(() => row.classList.remove("tr-fade-in"), 300 + idx * 50);
         });
       }
     });
   </script>
+
+  {% include "partials/toast_popup.html" %}
 </body>
 </html>
