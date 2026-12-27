@@ -319,6 +319,20 @@
           }
         });
       });
+
+      // Evita que dois formulários de login fiquem abertos simultaneamente
+      // ao trocar de card, limpa o painel do outro portal
+      document.body.addEventListener('htmx:beforeSwap', function (evt) {
+        var target = evt.detail.target;
+        if (target && target.id === 'empresa-login-panel') {
+          var outro = document.getElementById('profissional-login-panel');
+          if (outro) outro.innerHTML = '';
+        }
+        if (target && target.id === 'profissional-login-panel') {
+          var outro = document.getElementById('empresa-login-panel');
+          if (outro) outro.innerHTML = '';
+        }
+      });
     });
   </script>
 </body>
