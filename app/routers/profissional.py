@@ -13,6 +13,7 @@ from app.database import get_db
 from app.models import Vaga, Profissional, Checkin, Usuario, RoleUsuario, Empresa
 from app.services.regras_negocio import (
     verificar_trava_habitualidade,
+    verificar_conflito_agenda,
     calcular_distancia_metros,
     RAIO_MAXIMO_METROS,
 )
@@ -178,7 +179,7 @@ def listar_minhas_diarias_partial(
     usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
     filtro: str = "aceitas",
 ):
-    """Retorna fragmento HTML com as diárias aceitas pelo profissional logado (suporte a ETag)."""
+    """Retorna fragmento HTML com as diárias aceitas pelo profissional logado."""
     prof = _obter_profissional(db, usuario)
     if not prof:
         html = templates.TemplateResponse(
@@ -186,11 +187,14 @@ def listar_minhas_diarias_partial(
             name="partials/diarias_aceitas.html",
             context={"request": request, "diarias": [], "usuario": usuario, "filtro_atual": filtro}
         ).body
-        etag = hashlib.md5(html).hexdigest()
-        if_none_match = request.headers.get("if-none-match")
-        if if_none_match and if_none_match.strip('"') == etag:
-            return Response(status_code=304, headers={"ETag": f'"{etag}"'})
-        return Response(content=html, media_type="text/html", headers={"ETag": f'"{etag}"'})
+        return Response(
+            content=html,
+            media_type="text/html",
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "ETag": f'"{hashlib.md5(html).hexdigest()}"',
+            },
+        )
 
     # Mapeia filtro para status no banco
     if filtro == "aceitas":
@@ -222,12 +226,14 @@ def listar_minhas_diarias_partial(
         context={"request": request, "diarias": diarias, "usuario": usuario, "profissional": prof, "erros_json": erros_json, "filtro_atual": filtro}
     ).body
 
-    etag = hashlib.md5(html).hexdigest()
-    if_none_match = request.headers.get("if-none-match")
-    if if_none_match and if_none_match.strip('"') == etag:
-        return Response(status_code=304, headers={"ETag": f'"{etag}"'})
-
-    return Response(content=html, media_type="text/html", headers={"ETag": f'"{etag}"'})
+    return Response(
+        content=html,
+        media_type="text/html",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "ETag": f'"{hashlib.md5(html).hexdigest()}"',
+        },
+    )
 
 
 @router.post("/vagas/{vaga_id}/aceitar")
@@ -260,6 +266,17 @@ def aceitar_vaga(
         is_super = usuario.role == RoleUsuario.super_admin
         for v in vagas_para_aceitar:
             verificar_trava_habitualidade(db, prof.id, v.empresa_id, v.data_vaga, is_super_admin=is_super)
+
+        # Verificar conflito de agenda (dia + horário sobreposto)
+        for v in vagas_para_aceitar:
+            verificar_conflito_agenda(
+                db,
+                prof.id,
+                v.data_vaga,
+                hora_entrada=v.hora_entrada,
+                hora_saida=v.hora_saida,
+                vaga_id_excluir=vaga.id,
+            )
 
         agora = datetime.now(timezone.utc).replace(tzinfo=None)
         for v in vagas_para_aceitar:

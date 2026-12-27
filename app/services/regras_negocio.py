@@ -1,10 +1,90 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from math import radians, sin, cos, sqrt, atan2
+from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models import Empresa, RoleUsuario, Usuario, Vaga
 
 RAIO_MAXIMO_METROS = 200
+
+
+def _hora_para_minutos(hora_str: Optional[str]) -> Optional[int]:
+    """Converte uma string 'HH:MM' em minutos desde a meia-noite."""
+    if not hora_str:
+        return None
+    try:
+        partes = str(hora_str).strip().split(":")
+        return int(partes[0]) * 60 + int(partes[1])
+    except (ValueError, IndexError):
+        return None
+
+
+def _horarios_sobrepoem(
+    e1: Optional[int], s1: Optional[int], e2: Optional[int], s2: Optional[int]
+) -> bool:
+    """Retorna True se dois intervalos [e1, s1) e [e2, s2) se sobrepõem.
+
+    Se algum horário for None (não informado), considera conflito de dia inteiro
+    — ou seja, duas vagas no mesmo dia sem horário definido se excluem mutuamente.
+    """
+    # Sem horário definido em qualquer um dos lados: conflito de mesmo dia
+    if e1 is None or s1 is None or e2 is None or s2 is None:
+        return True
+    return e1 < s2 and e2 < s1
+
+
+def verificar_conflito_agenda(
+    db: Session,
+    profissional_id: int,
+    data_vaga: date,
+    hora_entrada: Optional[str] = None,
+    hora_saida: Optional[str] = None,
+    vaga_id_excluir: Optional[int] = None,
+) -> bool:
+    """
+    Verifica se o profissional já possui uma vaga aceita/ativa na mesma data
+    com sobreposição de horário.
+
+    Retorna True se não há conflito.
+    Levanta ValueError com mensagem clara se houver conflito.
+
+    A verificação considera apenas vagas com status 'aceita' ou 'finalizada'
+    (ativas), excluindo canceladas. Se `vaga_id_excluir` for informado, essa vaga
+    é ignorada (útil ao re-avaliar uma vaga já aceita).
+    """
+    entrada_min = _hora_para_minutos(hora_entrada)
+    saida_min = _hora_para_minutos(hora_saida)
+
+    vagas_ativas = (
+        db.query(Vaga)
+        .filter(
+            Vaga.profissional_id == profissional_id,
+            Vaga.data_vaga == data_vaga,
+            Vaga.status.in_(["aceita", "finalizada"]),
+        )
+        .all()
+    )
+
+    for v in vagas_ativas:
+        if vaga_id_excluir is not None and v.id == vaga_id_excluir:
+            continue
+
+        v_entrada = _hora_para_minutos(v.hora_entrada)
+        v_saida = _hora_para_minutos(v.hora_saida)
+
+        if _horarios_sobrepoem(entrada_min, saida_min, v_entrada, v_saida):
+            data_br = data_vaga.strftime("%d/%m/%Y")
+            hora_str = (
+                f"{hora_entrada or '00:00'} às {hora_saida or '23:59'}"
+                if hora_entrada or hora_saida
+                else "dia inteiro"
+            )
+            raise ValueError(
+                f"Conflito de agenda: você já possui uma diária aceita em "
+                f"{data_br} ({hora_str}) — vaga #{v.id}: {v.titulo}."
+            )
+
+    return True
 
 
 def calcular_distancia_metros(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
