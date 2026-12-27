@@ -484,3 +484,135 @@ html body.dark .sidebar-link.active {
   background: #F39200 !important;
   color: #ffffff !important;
 }
+
+/* ============================================
+   FORMULÁRIOS DE CADASTRO - Tema claro absoluto
+   Remove qualquer fundo escuro, neutraliza dark mode e autofill
+   ============================================ */
+
+/* Todos os inputs, selects e textareas nos cadastros */
+#cadastro-empresa input,
+#cadastro-empresa select,
+#cadastro-empresa textarea,
+#cadastro-profissional input,
+#cadastro-profissional select,
+#cadastro-profissional textarea,
+.form-cadastro input,
+.form-cadastro select,
+.form-cadastro textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 12px !important;
+}
+
+#cadastro-empresa input:focus,
+#cadastro-empresa select:focus,
+#cadastro-empresa textarea:focus,
+#cadastro-profissional input:focus,
+#cadastro-profissional select:focus,
+#cadastro-profissional textarea:focus,
+.form-cadastro input:focus,
+.form-cadastro select:focus,
+.form-cadastro textarea:focus {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #F39200 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(243, 146, 0, 0.2) !important;
+}
+
+/* Neutralizar autofill do navegador */
+#cadastro-empresa input:-webkit-autofill,
+#cadastro-empresa input:-webkit-autofill:hover,
+#cadastro-empresa input:-webkit-autofill:focus,
+#cadastro-empresa select:-webkit-autofill,
+#cadastro-empresa select:-webkit-autofill:hover,
+#cadastro-empresa select:-webkit-autofill:focus,
+#cadastro-empresa textarea:-webkit-autofill,
+#cadastro-empresa textarea:-webkit-autofill:hover,
+#cadastro-empresa textarea:-webkit-autofill:focus,
+#cadastro-profissional input:-webkit-autofill,
+#cadastro-profissional input:-webkit-autofill:hover,
+#cadastro-profissional input:-webkit-autofill:focus,
+#cadastro-profissional select:-webkit-autofill,
+#cadastro-profissional select:-webkit-autofill:hover,
+#cadastro-profissional select:-webkit-autofill:focus,
+#cadastro-profissional textarea:-webkit-autofill,
+#cadastro-profissional textarea:-webkit-autofill:hover,
+#cadastro-profissional textarea:-webkit-autofill:focus,
+.form-cadastro input:-webkit-autofill,
+.form-cadastro input:-webkit-autofill:hover,
+.form-cadastro input:-webkit-autofill:focus,
+.form-cadastro select:-webkit-autofill,
+.form-cadastro select:-webkit-autofill:hover,
+.form-cadastro select:-webkit-autofill:focus,
+.form-cadastro textarea:-webkit-autofill,
+.form-cadastro textarea:-webkit-autofill:hover,
+.form-cadastro textarea:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+  -webkit-text-fill-color: #0f172a !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 12px !important;
+}
+
+/* Neutraliza dark mode nos cadastros */
+@media (prefers-color-scheme: dark) {
+  #cadastro-empresa input,
+  #cadastro-empresa select,
+  #cadastro-empresa textarea,
+  #cadastro-profissional input,
+  #cadastro-profissional select,
+  #cadastro-profissional textarea,
+  .form-cadastro input,
+  .form-cadastro select,
+  .form-cadastro textarea {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+}
+
+html body.dark #cadastro-empresa input,
+html body.dark #cadastro-empresa select,
+html body.dark #cadastro-empresa textarea,
+html body.dark #cadastro-profissional input,
+html body.dark #cadastro-profissional select,
+html body.dark #cadastro-profissional textarea,
+html body.dark .form-cadastro input,
+html body.dark .form-cadastro select,
+html body.dark .form-cadastro textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+/* Card do cadastro - fundo branco, borda suave */
+#cadastro-empresa > div,
+#cadastro-profissional > div,
+.form-cadastro-card {
+  background-color: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.06) !important;
+}
+
+/* Neutraliza dark mode no card */
+@media (prefers-color-scheme: dark) {
+  #cadastro-empresa > div,
+  #cadastro-profissional > div,
+  .form-cadastro-card {
+    background-color: #ffffff !important;
+    border-color: #e2e8f0 !important;
+  }
+}
+
+html body.dark #cadastro-empresa > div,
+html body.dark #cadastro-profissional > div,
+html body.dark .form-cadastro-card {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}

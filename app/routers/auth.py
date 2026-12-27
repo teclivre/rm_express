@@ -383,10 +383,17 @@ def cadastro_empresa(
     request: Request,
     email: str = Form(...),
     senha: str = Form(...),
-    razao_social: str = Form(...),
     cnpj: str = Form(...),
+    razao_social: str = Form(...),
     nome_fantasia: Optional[str] = Form(None),
     telefone: Optional[str] = Form(None),
+    cep: Optional[str] = Form(None),
+    logradouro: Optional[str] = Form(None),
+    bairro: Optional[str] = Form(None),
+    cidade: Optional[str] = Form(None),
+    uf: Optional[str] = Form(None),
+    numero: Optional[str] = Form(None),
+    complemento: Optional[str] = Form(None),
     endereco: Optional[str] = Form(None),
     db: Session = Depends(get_db),
 ):
@@ -424,13 +431,38 @@ def cadastro_empresa(
     db.commit()
     db.refresh(usuario)
 
+    # Monta endereço completo a partir dos campos estruturados
+    endereco_completo = endereco
+    if not endereco_completo and logradouro:
+        partes = [logradouro.strip()]
+        if numero:
+            partes.append(f", {numero.strip()}")
+        if complemento:
+            partes.append(f" - {complemento.strip()}")
+        if bairro:
+            partes.append(f", {bairro.strip()}")
+        if cidade:
+            partes.append(f" - {cidade.strip()}")
+        if uf:
+            partes.append(f" - {uf.strip()}")
+        if cep:
+            partes.append(f" - CEP: {cep.strip()}")
+        endereco_completo = "".join(partes)
+
     empresa = Empresa(
         usuario_id=usuario.id,
         razao_social=razao_social.strip(),
         cnpj=cnpj.strip(),
         nome_fantasia=nome_fantasia.strip() if nome_fantasia else None,
         telefone=telefone.strip() if telefone else None,
-        endereco=endereco.strip() if endereco else None,
+        endereco=endereco_completo.strip() if endereco_completo else None,
+        cep=cep.strip() if cep else None,
+        logradouro=logradouro.strip() if logradouro else None,
+        bairro=bairro.strip() if bairro else None,
+        cidade=cidade.strip() if cidade else None,
+        uf=uf.strip() if uf else None,
+        numero=numero.strip() if numero else None,
+        complemento=complemento.strip() if complemento else None,
         status_aprovacao="pendente",
     )
     db.add(empresa)
@@ -446,9 +478,16 @@ def cadastro_profissional(
     request: Request,
     email: str = Form(...),
     senha: str = Form(...),
-    nome_completo: str = Form(...),
     cpf: str = Form(...),
+    nome_completo: str = Form(...),
     telefone: Optional[str] = Form(None),
+    cep: Optional[str] = Form(None),
+    logradouro: Optional[str] = Form(None),
+    bairro: Optional[str] = Form(None),
+    cidade: Optional[str] = Form(None),
+    uf: Optional[str] = Form(None),
+    numero: Optional[str] = Form(None),
+    complemento: Optional[str] = Form(None),
     db: Session = Depends(get_db),
 ):
     email_clean = email.strip()
@@ -485,11 +524,37 @@ def cadastro_profissional(
     db.commit()
     db.refresh(usuario)
 
+    # Monta endereço completo a partir dos campos estruturados
+    endereco_completo = None
+    if logradouro:
+        partes = [logradouro.strip()]
+        if numero:
+            partes.append(f", {numero.strip()}")
+        if complemento:
+            partes.append(f" - {complemento.strip()}")
+        if bairro:
+            partes.append(f", {bairro.strip()}")
+        if cidade:
+            partes.append(f" - {cidade.strip()}")
+        if uf:
+            partes.append(f" - {uf.strip()}")
+        if cep:
+            partes.append(f" - CEP: {cep.strip()}")
+        endereco_completo = "".join(partes)
+
     profissional = Profissional(
         usuario_id=usuario.id,
         nome_completo=nome_completo.strip(),
         cpf=cpf.strip(),
         telefone=telefone.strip() if telefone else None,
+        cep=cep.strip() if cep else None,
+        logradouro=logradouro.strip() if logradouro else None,
+        bairro=bairro.strip() if bairro else None,
+        cidade=cidade.strip() if cidade else None,
+        uf=uf.strip() if uf else None,
+        numero=numero.strip() if numero else None,
+        complemento=complemento.strip() if complemento else None,
+        endereco=endereco_completo.strip() if endereco_completo else None,
         status_aprovacao="pendente_docs",
     )
     db.add(profissional)

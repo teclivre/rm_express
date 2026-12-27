@@ -42,6 +42,14 @@ class Empresa(Base):
     nome_fantasia: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     telefone: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     endereco: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Campos de endereço estruturado
+    cep: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    logradouro: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    bairro: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    cidade: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    uf: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
+    numero: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    complemento: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     status_aprovacao: Mapped[str] = mapped_column(String(20), default="pendente")  # pendente, aprovada, bloqueada
     observacoes_internas: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -58,6 +66,15 @@ class Profissional(Base):
     nome_completo: Mapped[str] = mapped_column(String(255), nullable=False)
     cpf: Mapped[str] = mapped_column(String(14), unique=True, index=True, nullable=False)
     telefone: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    endereco: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Campos de endereço estruturado
+    cep: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    logradouro: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    bairro: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    cidade: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    uf: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
+    numero: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    complemento: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     status_aprovacao: Mapped[str] = mapped_column(String(20), default="pendente_docs")  # pendente_docs, verificado, suspenso
     nota_media: Mapped[float] = mapped_column(Float, default=5.0)
     observacoes_internas: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
