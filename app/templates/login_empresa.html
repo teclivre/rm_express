@@ -60,7 +60,7 @@
     </div>
     {% endif %}
 
-    <form method="POST" class="space-y-4">
+    <form method="POST" action="/empresa/login" hx-post="/empresa/login" hx-target="#empresa-login-panel" hx-swap="innerHTML" class="space-y-4">
       <div class="form-control">
         <label class="label">
           <span class="label-text font-semibold text-slate-700">CNPJ ou E-mail</span>
