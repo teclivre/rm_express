@@ -44,7 +44,7 @@
     <div class="flex items-center gap-2">
       <button
         type="button"
-        onclick="checkIn({{ diari.id }}, {{ usuario.profissional.id if (usuario and usuario.profissional) else 1 }})"
+        onclick="checkIn({{ diari.id }}, {{ profissional.id if profissional else 1 }})"
         class="btn-accent text-xs py-1.5 px-3 flex items-center gap-1.5"
       >
         <i data-lucide="map-pin" class="w-4 h-4"></i> Check-in GPS

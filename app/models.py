@@ -75,6 +75,7 @@ class Profissional(Base):
     uf: Mapped[Optional[str]] = mapped_column(String(2), nullable=True)
     numero: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     complemento: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    chave_pix: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     status_aprovacao: Mapped[str] = mapped_column(String(20), default="pendente_docs")  # pendente_docs, verificado, suspenso
     nota_media: Mapped[float] = mapped_column(Float, default=5.0)
     observacoes_internas: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

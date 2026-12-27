@@ -60,6 +60,7 @@ def migrar_schema_sqlite(engine):
             "uf": "VARCHAR(2)",
             "numero": "VARCHAR(20)",
             "complemento": "VARCHAR(100)",
+            "chave_pix": "VARCHAR(255)",
         },
     }
 

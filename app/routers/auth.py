@@ -348,6 +348,8 @@ def logout_profissional():
     response.delete_cookie(COOKIE_ADMIN)
     response.delete_cookie(COOKIE_EMPRESA)
     response.delete_cookie(COOKIE_PROFISSIONAL)
+    response.delete_cookie(COOKIE_ACTIVE_PORTAL)
+    response.delete_cookie(COOKIE_IS_SUPER_ADMIN)
     return response
 
 

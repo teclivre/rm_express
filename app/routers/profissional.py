@@ -1,15 +1,16 @@
 import hashlib
 import json
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Vaga, Profissional, Checkin, Usuario, RoleUsuario
+from app.models import Vaga, Profissional, Checkin, Usuario, RoleUsuario, Empresa
 from app.services.regras_negocio import (
     verificar_trava_habitualidade,
     calcular_distancia_metros,
@@ -17,7 +18,14 @@ from app.services.regras_negocio import (
 )
 from app.routers.empresa import get_taxa_cancelamento
 from app.schemas import CheckinRequest, CheckinOut
-from app.dependencies import exigir_roles_html, get_current_profissional_required, registrar_auditoria, verificar_profissional_status_aprovacao
+from app.dependencies import (
+    exigir_roles_html,
+    get_current_profissional_required,
+    registrar_auditoria,
+    verificar_profissional_status_aprovacao,
+)
+from app.routers.auth import pwd_context
+from app.database import SessionLocal
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +181,7 @@ def listar_minhas_diarias_partial(
     html = templates.TemplateResponse(
         request=request,
         name="partials/diarias_aceitas.html",
-        context={"request": request, "diarias": diarias, "usuario": usuario, "erros_json": erros_json}
+        context={"request": request, "diarias": diarias, "usuario": usuario, "profissional": prof, "erros_json": erros_json}
     ).body
 
     etag = hashlib.md5(html).hexdigest()
@@ -232,11 +240,22 @@ def aceitar_vaga(
 
     registrar_auditoria(db, usuario.id, "ACEITAR_VAGA", "Vaga", vaga.id, f"Vaga #{vaga.id} aceita (lote: {vaga.lote_id or 'única'})")
 
+    # Verificar status para o partial de cards (botões desabilitados se pendente)
+    prof_check = db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
+    if not prof_check and usuario.role == RoleUsuario.super_admin:
+        prof_check = db.query(Profissional).first()
+    prof_pendente = prof_check is not None and prof_check.status_aprovacao != "verificado"
+
     return templates.TemplateResponse(
         request=request,
         name="partials/vaga_card.html",
-        context={"request": request, "vagas": db.query(Vaga).filter(Vaga.status == "aberta").all(), "usuario": usuario},
-        headers={"HX-Trigger": "vagaAceita"}
+        context={
+            "request": request,
+            "vagas": db.query(Vaga).filter(Vaga.status == "aberta").all(),
+            "usuario": usuario,
+            "prof_pendente": prof_pendente,
+        },
+        headers={"HX-Trigger": "vagaAceita"},
     )
 
 
@@ -301,7 +320,7 @@ def cancelar_diaria(
     return templates.TemplateResponse(
         request=request,
         name="partials/diarias_aceitas.html",
-        context={"request": request, "diarias": diarias, "usuario": usuario},
+        context={"request": request, "diarias": diarias, "usuario": usuario, "profissional": prof},
         headers={"HX-Trigger": "vagaCancelada"},
     )
 
@@ -335,5 +354,170 @@ def registrar_checkin(
     return templates.TemplateResponse(
         request=request,
         name="partials/diarias_aceitas.html",
-        context={"request": request, "diarias": diarias, "usuario": usuario}
+        context={"request": request, "diarias": diarias, "usuario": usuario, "profissional": prof}
+    )
+
+
+# ---------------------------------------------------------------------------
+# Perfil do Profissional
+# ---------------------------------------------------------------------------
+@router.get("/perfil")
+def perfil_profissional(
+    request: Request,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_current_profissional_required),
+):
+    """Página de visualização do perfil do profissional."""
+    prof = db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
+    if not prof:
+        if usuario.role == RoleUsuario.super_admin:
+            prof = db.query(Profissional).first()
+        if not prof:
+            raise HTTPException(status_code=404, detail="Profissional não encontrado.")
+    return templates.TemplateResponse(
+        request=request,
+        name="profissional_perfil.html",
+        context={"request": request, "profissional": prof, "usuario": usuario},
+    )
+
+
+@router.get("/perfil/editar")
+def editar_perfil_profissional(
+    request: Request,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_current_profissional_required),
+):
+    """Modal de edição do perfil do profissional (injetado via HTMX)."""
+    prof = db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
+    if not prof:
+        if usuario.role == RoleUsuario.super_admin:
+            prof = db.query(Profissional).first()
+        if not prof:
+            raise HTTPException(status_code=404, detail="Profissional não encontrado.")
+    return templates.TemplateResponse(
+        request=request,
+        name="profissional_perfil_editar.html",
+        context={"request": request, "profissional": prof, "usuario": usuario},
+    )
+
+
+@router.post("/perfil/editar")
+def salvar_edicao_perfil_profissional(
+    request: Request,
+    nome_completo: str = Form(...),
+    cpf: str = Form(...),
+    telefone: Optional[str] = Form(None),
+    email: str = Form(...),
+    cep: Optional[str] = Form(None),
+    logradouro: Optional[str] = Form(None),
+    numero: Optional[str] = Form(None),
+    complemento: Optional[str] = Form(None),
+    bairro: Optional[str] = Form(None),
+    cidade: Optional[str] = Form(None),
+    uf: Optional[str] = Form(None),
+    chave_pix: Optional[str] = Form(None),
+    senha_atual: Optional[str] = Form(None),
+    nova_senha: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_current_profissional_required),
+):
+    """Salva as alterações do perfil do profissional."""
+    prof = db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
+    if not prof:
+        if usuario.role == RoleUsuario.super_admin:
+            prof = db.query(Profissional).first()
+        if not prof:
+            raise HTTPException(status_code=404, detail="Profissional não encontrado.")
+
+    # Normaliza máscaras (remove pontos, traços, barras, espaços)
+    cpf_clean = re.sub(r'\D', '', cpf) if cpf else cpf
+    cep_clean = re.sub(r'\D', '', cep) if cep else cep
+    telefone_clean = re.sub(r'\D', '', telefone) if telefone else telefone
+
+    # Validar CPF duplicado (exceto o próprio)
+    if cpf_clean and cpf_clean != re.sub(r'\D', '', prof.cpf or ''):
+        existente = db.query(Profissional).filter(Profissional.cpf == cpf_clean).first()
+        if existente:
+            return JSONResponse(
+                content={"detail": "CPF já está cadastrado para outro profissional."},
+                status_code=400,
+            )
+
+    # Validar e-mail duplicado (exceto o próprio)
+    email_clean = email.strip().lower()
+    if email_clean != usuario.email.strip().lower():
+        existente = db.query(Usuario).filter(Usuario.email == email_clean).first()
+        if existente:
+            return JSONResponse(
+                content={"detail": "E-mail já está cadastrado para outro usuário."},
+                status_code=400,
+            )
+
+    # Alteração de senha (exige senha atual)
+    if nova_senha:
+        if not senha_atual:
+            return JSONResponse(
+                content={"detail": "Informe a senha atual para alterar a senha."},
+                status_code=400,
+            )
+        if not pwd_context.verify(senha_atual, usuario.senha_hash):
+            return JSONResponse(
+                content={"detail": "Senha atual incorreta."},
+                status_code=400,
+            )
+        # Busca o usuario na sessão atual para evitar conflito de sessões (Depends cria sessões separadas)
+        usuario_sessao = db.query(Usuario).filter(Usuario.id == usuario.id).first()
+        if usuario_sessao:
+            usuario_sessao.senha_hash = pwd_context.hash(nova_senha)
+    else:
+        usuario_sessao = None
+
+    # Atualiza dados do profissional
+    prof.nome_completo = nome_completo.strip()
+    prof.cpf = cpf_clean if cpf_clean else prof.cpf
+    prof.telefone = telefone_clean
+    prof.chave_pix = chave_pix.strip() if chave_pix else None
+
+    # Endereço estruturado
+    endereco_partes = []
+    if logradouro:
+        endereco_partes.append(logradouro.strip())
+    if numero:
+        endereco_partes.append(f", {numero.strip()}")
+    if complemento:
+        endereco_partes.append(f" - {complemento.strip()}")
+    if bairro:
+        endereco_partes.append(f", {bairro.strip()}")
+    if cidade:
+        endereco_partes.append(f" - {cidade.strip()}")
+    if uf:
+        endereco_partes.append(f" - {uf.strip()}")
+    if cep_clean:
+        endereco_partes.append(f" - CEP: {cep_clean}")
+    prof.endereco = "".join(endereco_partes) if endereco_partes else None
+    prof.cep = cep_clean
+    prof.logradouro = logradouro.strip() if logradouro else None
+    prof.numero = numero.strip() if numero else None
+    prof.complemento = complemento.strip() if complemento else None
+    prof.bairro = bairro.strip() if bairro else None
+    prof.cidade = cidade.strip() if cidade else None
+    prof.uf = uf.strip() if uf else None
+
+    # Atualiza e-mail do usuário (na sessão atual para evitar conflito de Depends)
+    if usuario_sessao:
+        usuario_sessao.email = email_clean
+    else:
+        usuario_sessao_email = db.query(Usuario).filter(Usuario.id == usuario.id).first()
+        if usuario_sessao_email:
+            usuario_sessao_email.email = email_clean
+
+    db.commit()
+    registrar_auditoria(
+        db, usuario.id, "EDITAR_PERFIL_PROFISSIONAL", "Profissional", prof.id,
+        "Perfil do profissional editado",
+    )
+
+    return HTMLResponse(
+        content="<div class='text-green-600 text-sm font-medium p-4'>Dados atualizados com sucesso!</div>",
+        headers={"HX-Trigger": "perfilAtualizado"},
     )

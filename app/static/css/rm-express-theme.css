@@ -616,3 +616,52 @@ html body.dark .form-cadastro-card {
   background-color: #ffffff !important;
   border-color: #e2e8f0 !important;
 }
+
+/* ============================================
+   BADGE ACEITED - Minhas Diárias Aceitas
+   ============================================ */
+.badge-accepted {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  background: #dcfce7;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.badge-accepted .dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: #166534;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* ============================================
+   CORREÇÃO DE OPACIDADE - cards não devem ficar esmaecidos
+   ============================================ */
+.card,
+.premium-card {
+  opacity: 1 !important;
+}
+
+/* Garantir que HTMX swapping não deixe conteúdo esmaecido permanentemente */
+.htmx-swapping {
+  opacity: 0.4 !important;
+  transition: opacity 0.2s ease;
+}
+.htmx-settled {
+  opacity: 1 !important;
+}
+
+/* Espaçamento entre data e valor em pacotes (evitar texto colado) */
+.data-valor-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
