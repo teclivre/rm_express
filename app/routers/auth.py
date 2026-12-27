@@ -1,3 +1,4 @@
+import re
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse, JSONResponse
@@ -26,6 +27,42 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
+
+
+# ---------------------------------------------------------------------------
+# Normalização de máscaras (remove pontos, barras, traços, espaços, parênteses)
+# ---------------------------------------------------------------------------
+def _apenas_numeros(valor: Optional[str]) -> Optional[str]:
+    if not valor:
+        return valor
+    return re.sub(r'\D', '', valor)
+
+
+def _normalizar_cnpj(cnpj: Optional[str]) -> Optional[str]:
+    if not cnpj:
+        return cnpj
+    digitos = _apenas_numeros(cnpj)
+    return digitos if len(digitos) == 14 else cnpj
+
+
+def _normalizar_cpf(cpf: Optional[str]) -> Optional[str]:
+    if not cpf:
+        return cpf
+    digitos = _apenas_numeros(cpf)
+    return digitos if len(digitos) == 11 else cpf
+
+
+def _normalizar_cep(cep: Optional[str]) -> Optional[str]:
+    if not cep:
+        return cep
+    digitos = _apenas_numeros(cep)
+    return digitos if len(digitos) == 8 else cep
+
+
+def _normalizar_telefone(tel: Optional[str]) -> Optional[str]:
+    if not tel:
+        return tel
+    return _apenas_numeros(tel)
 
 
 # ---------------------------------------------------------------------------
@@ -397,80 +434,97 @@ def cadastro_empresa(
     endereco: Optional[str] = Form(None),
     db: Session = Depends(get_db),
 ):
-    email_clean = email.strip()
-    cnpj_clean = cnpj.strip()
+    email_clean = email.strip().lower()
+    cnpj_raw = cnpj.strip()
+    cnpj_clean = _normalizar_cnpj(cnpj_raw) or cnpj_raw
 
-    if db.query(Usuario).filter(Usuario.email == email_clean).first():
+    # Normaliza máscaras antes de salvar
+    telefone_clean = _normalizar_telefone(telefone)
+    cep_clean = _normalizar_cep(cep)
+
+    try:
+        if db.query(Usuario).filter(Usuario.email == email_clean).first():
+            return templates.TemplateResponse(
+                request=request,
+                name="partials/popup_erro_cadastro.html",
+                context={
+                    "request": request,
+                    "erro_msg": f"Já existe um cadastro com o e-mail <strong>{email_clean}</strong>.",
+                    "url_voltar": "/cadastro/empresa",
+                },
+            )
+        if db.query(Empresa).filter(Empresa.cnpj == cnpj_clean).first():
+            return templates.TemplateResponse(
+                request=request,
+                name="partials/popup_erro_cadastro.html",
+                context={
+                    "request": request,
+                    "erro_msg": f"Já existe um cadastro com o CNPJ <strong>{cnpj_clean}</strong>.",
+                    "url_voltar": "/cadastro/empresa",
+                },
+            )
+
+        usuario = Usuario(
+            email=email_clean,
+            senha_hash=pwd_context.hash(senha),
+            role=RoleUsuario.empresa,
+            ativo=True,
+        )
+        db.add(usuario)
+        db.commit()
+        db.refresh(usuario)
+
+        # Monta endereço completo a partir dos campos estruturados
+        endereco_completo = endereco
+        if not endereco_completo and logradouro:
+            partes = [logradouro.strip()]
+            if numero:
+                partes.append(f", {numero.strip()}")
+            if complemento:
+                partes.append(f" - {complemento.strip()}")
+            if bairro:
+                partes.append(f", {bairro.strip()}")
+            if cidade:
+                partes.append(f" - {cidade.strip()}")
+            if uf:
+                partes.append(f" - {uf.strip()}")
+            if cep_clean:
+                partes.append(f" - CEP: {cep_clean}")
+            endereco_completo = "".join(partes)
+
+        empresa = Empresa(
+            usuario_id=usuario.id,
+            razao_social=razao_social.strip(),
+            cnpj=cnpj_clean,
+            nome_fantasia=nome_fantasia.strip() if nome_fantasia else None,
+            telefone=telefone_clean,
+            endereco=endereco_completo.strip() if endereco_completo else None,
+            cep=cep_clean,
+            logradouro=logradouro.strip() if logradouro else None,
+            bairro=bairro.strip() if bairro else None,
+            cidade=cidade.strip() if cidade else None,
+            uf=uf.strip() if uf else None,
+            numero=numero.strip() if numero else None,
+            complemento=complemento.strip() if complemento else None,
+            status_aprovacao="pendente",
+        )
+        db.add(empresa)
+        db.commit()
+
+        registrar_auditoria(db, usuario.id, "CADASTRAR_EMPRESA", "Empresa", empresa.id, "Empresa cadastrada")
+
+        return RedirectResponse(url="/empresa/login?cadastro=sucesso", status_code=status.HTTP_303_SEE_OTHER)
+    except Exception as e:
+        db.rollback()
         return templates.TemplateResponse(
             request=request,
             name="partials/popup_erro_cadastro.html",
             context={
                 "request": request,
-                "erro_msg": f"Já existe um cadastro com o e-mail <strong>{email_clean}</strong>.",
+                "erro_msg": f"Erro ao cadastrar empresa: {str(e)}",
                 "url_voltar": "/cadastro/empresa",
             },
         )
-    if db.query(Empresa).filter(Empresa.cnpj == cnpj_clean).first():
-        return templates.TemplateResponse(
-            request=request,
-            name="partials/popup_erro_cadastro.html",
-            context={
-                "request": request,
-                "erro_msg": f"Já existe um cadastro com o CNPJ <strong>{cnpj_clean}</strong>.",
-                "url_voltar": "/cadastro/empresa",
-            },
-        )
-
-    usuario = Usuario(
-        email=email.strip(),
-        senha_hash=pwd_context.hash(senha),
-        role=RoleUsuario.empresa,
-        ativo=True,
-    )
-    db.add(usuario)
-    db.commit()
-    db.refresh(usuario)
-
-    # Monta endereço completo a partir dos campos estruturados
-    endereco_completo = endereco
-    if not endereco_completo and logradouro:
-        partes = [logradouro.strip()]
-        if numero:
-            partes.append(f", {numero.strip()}")
-        if complemento:
-            partes.append(f" - {complemento.strip()}")
-        if bairro:
-            partes.append(f", {bairro.strip()}")
-        if cidade:
-            partes.append(f" - {cidade.strip()}")
-        if uf:
-            partes.append(f" - {uf.strip()}")
-        if cep:
-            partes.append(f" - CEP: {cep.strip()}")
-        endereco_completo = "".join(partes)
-
-    empresa = Empresa(
-        usuario_id=usuario.id,
-        razao_social=razao_social.strip(),
-        cnpj=cnpj.strip(),
-        nome_fantasia=nome_fantasia.strip() if nome_fantasia else None,
-        telefone=telefone.strip() if telefone else None,
-        endereco=endereco_completo.strip() if endereco_completo else None,
-        cep=cep.strip() if cep else None,
-        logradouro=logradouro.strip() if logradouro else None,
-        bairro=bairro.strip() if bairro else None,
-        cidade=cidade.strip() if cidade else None,
-        uf=uf.strip() if uf else None,
-        numero=numero.strip() if numero else None,
-        complemento=complemento.strip() if complemento else None,
-        status_aprovacao="pendente",
-    )
-    db.add(empresa)
-    db.commit()
-
-    registrar_auditoria(db, usuario.id, "CADASTRAR_EMPRESA", "Empresa", empresa.id, "Empresa cadastrada")
-
-    return RedirectResponse(url="/empresa/login?cadastro=sucesso", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/cadastro/profissional")
@@ -490,76 +544,93 @@ def cadastro_profissional(
     complemento: Optional[str] = Form(None),
     db: Session = Depends(get_db),
 ):
-    email_clean = email.strip()
-    cpf_clean = cpf.strip()
+    email_clean = email.strip().lower()
+    cpf_raw = cpf.strip()
+    cpf_clean = _normalizar_cpf(cpf_raw) or cpf_raw
 
-    if db.query(Usuario).filter(Usuario.email == email_clean).first():
+    # Normaliza máscaras antes de salvar
+    telefone_clean = _normalizar_telefone(telefone)
+    cep_clean = _normalizar_cep(cep)
+
+    try:
+        if db.query(Usuario).filter(Usuario.email == email_clean).first():
+            return templates.TemplateResponse(
+                request=request,
+                name="partials/popup_erro_cadastro.html",
+                context={
+                    "request": request,
+                    "erro_msg": f"Já existe um cadastro com o e-mail <strong>{email_clean}</strong>.",
+                    "url_voltar": "/cadastro/profissional",
+                },
+            )
+        if db.query(Profissional).filter(Profissional.cpf == cpf_clean).first():
+            return templates.TemplateResponse(
+                request=request,
+                name="partials/popup_erro_cadastro.html",
+                context={
+                    "request": request,
+                    "erro_msg": f"Já existe um cadastro com o CPF <strong>{cpf_clean}</strong>.",
+                    "url_voltar": "/cadastro/profissional",
+                },
+            )
+
+        usuario = Usuario(
+            email=email_clean,
+            senha_hash=pwd_context.hash(senha),
+            role=RoleUsuario.profissional,
+            ativo=True,
+        )
+        db.add(usuario)
+        db.commit()
+        db.refresh(usuario)
+
+        # Monta endereço completo a partir dos campos estruturados
+        endereco_completo = None
+        if logradouro:
+            partes = [logradouro.strip()]
+            if numero:
+                partes.append(f", {numero.strip()}")
+            if complemento:
+                partes.append(f" - {complemento.strip()}")
+            if bairro:
+                partes.append(f", {bairro.strip()}")
+            if cidade:
+                partes.append(f" - {cidade.strip()}")
+            if uf:
+                partes.append(f" - {uf.strip()}")
+            if cep_clean:
+                partes.append(f" - CEP: {cep_clean}")
+            endereco_completo = "".join(partes)
+
+        profissional = Profissional(
+            usuario_id=usuario.id,
+            nome_completo=nome_completo.strip(),
+            cpf=cpf_clean,
+            telefone=telefone_clean,
+            cep=cep_clean,
+            logradouro=logradouro.strip() if logradouro else None,
+            bairro=bairro.strip() if bairro else None,
+            cidade=cidade.strip() if cidade else None,
+            uf=uf.strip() if uf else None,
+            numero=numero.strip() if numero else None,
+            complemento=complemento.strip() if complemento else None,
+            endereco=endereco_completo.strip() if endereco_completo else None,
+            status_aprovacao="pendente_docs",
+        )
+        db.add(profissional)
+        db.commit()
+
+        registrar_auditoria(db, usuario.id, "CADASTRAR_PROFISSIONAL", "Profissional", profissional.id, "Profissional cadastrado")
+
+        return RedirectResponse(url="/profissional/login?cadastro=sucesso", status_code=status.HTTP_303_SEE_OTHER)
+    except Exception as e:
+        db.rollback()
         return templates.TemplateResponse(
             request=request,
             name="partials/popup_erro_cadastro.html",
             context={
                 "request": request,
-                "erro_msg": f"Já existe um cadastro com o e-mail <strong>{email_clean}</strong>.",
+                "erro_msg": f"Erro ao cadastrar profissional: {str(e)}",
                 "url_voltar": "/cadastro/profissional",
             },
         )
-    if db.query(Profissional).filter(Profissional.cpf == cpf_clean).first():
-        return templates.TemplateResponse(
-            request=request,
-            name="partials/popup_erro_cadastro.html",
-            context={
-                "request": request,
-                "erro_msg": f"Já existe um cadastro com o CPF <strong>{cpf_clean}</strong>.",
-                "url_voltar": "/cadastro/profissional",
-            },
-        )
-
-    usuario = Usuario(
-        email=email.strip(),
-        senha_hash=pwd_context.hash(senha),
-        role=RoleUsuario.profissional,
-        ativo=True,
-    )
-    db.add(usuario)
-    db.commit()
-    db.refresh(usuario)
-
-    # Monta endereço completo a partir dos campos estruturados
-    endereco_completo = None
-    if logradouro:
-        partes = [logradouro.strip()]
-        if numero:
-            partes.append(f", {numero.strip()}")
-        if complemento:
-            partes.append(f" - {complemento.strip()}")
-        if bairro:
-            partes.append(f", {bairro.strip()}")
-        if cidade:
-            partes.append(f" - {cidade.strip()}")
-        if uf:
-            partes.append(f" - {uf.strip()}")
-        if cep:
-            partes.append(f" - CEP: {cep.strip()}")
-        endereco_completo = "".join(partes)
-
-    profissional = Profissional(
-        usuario_id=usuario.id,
-        nome_completo=nome_completo.strip(),
-        cpf=cpf.strip(),
-        telefone=telefone.strip() if telefone else None,
-        cep=cep.strip() if cep else None,
-        logradouro=logradouro.strip() if logradouro else None,
-        bairro=bairro.strip() if bairro else None,
-        cidade=cidade.strip() if cidade else None,
-        uf=uf.strip() if uf else None,
-        numero=numero.strip() if numero else None,
-        complemento=complemento.strip() if complemento else None,
-        endereco=endereco_completo.strip() if endereco_completo else None,
-        status_aprovacao="pendente_docs",
-    )
-    db.add(profissional)
-    db.commit()
-
-    registrar_auditoria(db, usuario.id, "CADASTRAR_PROFISSIONAL", "Profissional", profissional.id, "Profissional cadastrado")
-
-    return RedirectResponse(url="/profissional/login?cadastro=sucesso", status_code=status.HTTP_303_SEE_OTHER)

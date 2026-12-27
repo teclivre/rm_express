@@ -49,7 +49,7 @@
     </div>
     {% endif %}
 
-    <form hx-post="/cadastro/profissional" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-4 form-cadastro">
+    <form method="POST" action="/cadastro/profissional" class="space-y-4 form-cadastro">
 
       <!-- 1º Campo — CPF * -->
       <div class="form-control">
