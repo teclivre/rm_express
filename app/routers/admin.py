@@ -8,7 +8,7 @@ from passlib.context import CryptContext
 
 from app.database import get_db
 from app.models import Usuario, Empresa, Profissional, Vaga, AuditLog, RegraPrecificacao, RoleUsuario, Checkin
-from app.dependencies import get_current_admin, exigir_roles_html, registrar_auditoria
+from app.dependencies import get_current_admin, exigir_roles_html, registrar_auditoria, COOKIE_ACTIVE_PORTAL
 
 router = APIRouter(prefix="/admin", tags=["Painel Admin"])
 templates = Jinja2Templates(directory="app/templates")
@@ -45,6 +45,7 @@ def admin_dashboard(
             "request": request,
             "usuario": usuario,
             "setor_ativo": "geral",
+            "active_portal": request.cookies.get(COOKIE_ACTIVE_PORTAL, "admin"),
             "total_empresas": total_empresas,
             "empresas_pendentes": empresas_pendentes,
             "total_profissionais": total_profissionais,
@@ -73,6 +74,7 @@ def admin_operacional(
             "request": request,
             "usuario": usuario,
             "setor_ativo": "operacional",
+            "active_portal": request.cookies.get(COOKIE_ACTIVE_PORTAL, "admin"),
             "profissionais": profissionais,
             "vagas_andamento": vagas_andamento,
             "audit_logs": db.query(AuditLog).order_by(AuditLog.criado_em.desc()).limit(10).all(),
@@ -218,6 +220,7 @@ def admin_comercial(
             "request": request,
             "usuario": usuario,
             "setor_ativo": "comercial",
+            "active_portal": request.cookies.get(COOKIE_ACTIVE_PORTAL, "admin"),
             "empresas": empresas,
             "audit_logs": db.query(AuditLog).order_by(AuditLog.criado_em.desc()).limit(10).all(),
         },
@@ -284,6 +287,7 @@ def admin_financeiro(
             "request": request,
             "usuario": usuario,
             "setor_ativo": "financeiro",
+            "active_portal": request.cookies.get(COOKIE_ACTIVE_PORTAL, "admin"),
             "vagas_concluidas": vagas_concluidas,
             "total_movimentado": total_movimentado,
             "regras_precificacao": regras,
@@ -346,6 +350,7 @@ def admin_equipe(
             "request": request,
             "usuario": usuario,
             "setor_ativo": "equipe",
+            "active_portal": request.cookies.get(COOKIE_ACTIVE_PORTAL, "admin"),
             "usuarios_internos": usuarios_internos,
             "audit_logs": audit_logs,
         },

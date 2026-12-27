@@ -145,6 +145,25 @@
         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Sistema Ativo
         </span>
+
+        <!-- Seletor de portal para Super Admin -->
+        {% if usuario.role == 'super_admin' %}
+        <div class="flex items-center gap-1">
+          <span class="text-xs text-slate-500 font-medium">Portal:</span>
+          <button hx-post="/auth/switch-portal" hx-vals='{"portal": "admin"}' hx-swap="innerHTML" hx-target="body"
+                  class="px-2 py-1 text-xs rounded border {% if active_portal == 'admin' %}bg-[#F39200] text-white border-transparent{% else %}bg-white text-slate-600 border-slate-200 hover:border-[#F39200]{% endif %} transition-colors">
+            Gestão
+          </button>
+          <button hx-post="/auth/switch-portal" hx-vals='{"portal": "empresa"}' hx-swap="innerHTML" hx-target="body"
+                  class="px-2 py-1 text-xs rounded border {% if active_portal == 'empresa' %}bg-[#F39200] text-white border-transparent{% else %}bg-white text-slate-600 border-slate-200 hover:border-[#F39200]{% endif %} transition-colors">
+            Empresa
+          </button>
+          <button hx-post="/auth/switch-portal" hx-vals='{"portal": "profissional"}' hx-swap="innerHTML" hx-target="body"
+                  class="px-2 py-1 text-xs rounded border {% if active_portal == 'profissional' %}bg-[#F39200] text-white border-transparent{% else %}bg-white text-slate-600 border-slate-200 hover:border-[#F39200]{% endif %} transition-colors">
+            Profissional
+          </button>
+        </div>
+        {% endif %}
       </div>
     </header>
 

@@ -11,6 +11,8 @@ from app.dependencies import (
     COOKIE_ADMIN,
     COOKIE_EMPRESA,
     COOKIE_PROFISSIONAL,
+    COOKIE_ACTIVE_PORTAL,
+    COOKIE_IS_SUPER_ADMIN,
     get_current_admin,
     get_current_empresa,
     get_current_profissional,
@@ -29,31 +31,47 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 # ---------------------------------------------------------------------------
 # Helpers de sessão unificada para o Super Admin
 # ---------------------------------------------------------------------------
-def _set_session_cookies(response, usuario: Usuario) -> None:
+def _set_session_cookies(response, usuario: Usuario, active_portal: str = "admin") -> None:
     """
     Define os cookies de sessão do(s) portal(is) a que o usuario tem acesso.
 
-    Cada portal recebe APENAS seu próprio cookie de sessão, garantindo
-    isolamento entre Empresa, Profissional e Gestão Interna.
+    - super_admin: recebe cookies de TODOS os portais (admin, empresa, profissional)
+      + rm_active_portal + rm_is_super_admin=1, permitindo alternar livremente.
+    - operacional / financeiro / comercial: apenas COOKIE_ADMIN.
+    - empresa: apenas COOKIE_EMPRESA + rm_active_portal=empresa.
+    - profissional: apenas COOKIE_PROFISSIONAL + rm_active_portal=profissional.
 
-    - super_admin / operacional / financeiro / comercial -> apenas COOKIE_ADMIN
-    - empresa -> apenas COOKIE_EMPRESA
-    - profissional -> apenas COOKIE_PROFISSIONAL
-
-    Ao definir o cookie de um portal, remove cookies residuais dos outros
-    portais para evitar conflitos de sessão (ex.: admin logado na área empresa).
+    Cookies residuais de portais não pertencentes ao usuário são removidos.
     """
     kwargs = dict(httponly=True, samesite="lax", secure=False)
 
-    if usuario.role in (
-        RoleUsuario.super_admin,
-        RoleUsuario.operacional,
-        RoleUsuario.financeiro,
-        RoleUsuario.comercial,
-    ):
+    if usuario.role == RoleUsuario.super_admin:
+        # O email que faz tudo: sessão em todos os portais
         response.set_cookie(key=COOKIE_ADMIN, value=usuario.email, **kwargs)
+        response.set_cookie(key=COOKIE_EMPRESA, value=usuario.email, **kwargs)
+        response.set_cookie(key=COOKIE_PROFISSIONAL, value=usuario.email, **kwargs)
+        response.set_cookie(key=COOKIE_ACTIVE_PORTAL, value=active_portal, **kwargs)
+        response.set_cookie(key=COOKIE_IS_SUPER_ADMIN, value="1", **kwargs)
+    elif usuario.role in (RoleUsuario.operacional, RoleUsuario.financeiro, RoleUsuario.comercial):
+        response.set_cookie(key=COOKIE_ADMIN, value=usuario.email, **kwargs)
+        response.set_cookie(key=COOKIE_ACTIVE_PORTAL, value="admin", **kwargs)
+        response.set_cookie(key=COOKIE_IS_SUPER_ADMIN, value="0", **kwargs)
         # Limpa conflitos residuais de outros portais
         response.delete_cookie(key=COOKIE_EMPRESA)
+        response.delete_cookie(key=COOKIE_PROFISSIONAL)
+    elif usuario.role == RoleUsuario.empresa:
+        response.set_cookie(key=COOKIE_EMPRESA, value=usuario.email, **kwargs)
+        response.set_cookie(key=COOKIE_ACTIVE_PORTAL, value="empresa", **kwargs)
+        response.set_cookie(key=COOKIE_IS_SUPER_ADMIN, value="0", **kwargs)
+        response.delete_cookie(key=COOKIE_ADMIN)
+        response.delete_cookie(key=COOKIE_PROFISSIONAL)
+    elif usuario.role == RoleUsuario.profissional:
+        response.set_cookie(key=COOKIE_PROFISSIONAL, value=usuario.email, **kwargs)
+        response.set_cookie(key=COOKIE_ACTIVE_PORTAL, value="profissional", **kwargs)
+        response.set_cookie(key=COOKIE_IS_SUPER_ADMIN, value="0", **kwargs)
+        response.delete_cookie(key=COOKIE_ADMIN)
+        response.delete_cookie(key=COOKIE_EMPRESA)
+
         response.delete_cookie(key=COOKIE_PROFISSIONAL)
     elif usuario.role == RoleUsuario.empresa:
         response.set_cookie(key=COOKIE_EMPRESA, value=usuario.email, **kwargs)
@@ -168,8 +186,8 @@ def login_empresa(
             context={"request": request, "erro_msg": "CNPJ/E-mail ou senha incorretos."},
         )
 
-    # Permite acesso apenas para role empresa
-    if usuario.role != RoleUsuario.empresa:
+    # Permite acesso para role empresa OU super_admin
+    if usuario.role != RoleUsuario.empresa and usuario.role != RoleUsuario.super_admin:
         link_admin = f'<a href="/admin/login" class="btn btn-sm btn-outline mt-2">Ir para Gestão Interna</a>'
         if request.headers.get("hx-request"):
             return templates.TemplateResponse(
@@ -194,7 +212,7 @@ def login_empresa(
     if not request.headers.get("hx-request"):
         response = RedirectResponse(url="/empresa", status_code=status.HTTP_303_SEE_OTHER)
 
-    _set_session_cookies(response, usuario)
+    _set_session_cookies(response, usuario, active_portal="empresa")
     return response
 
 
@@ -257,8 +275,8 @@ def login_profissional(
             context={"request": request, "erro_msg": "CPF/E-mail ou senha incorretos."},
         )
 
-    # Permite acesso apenas para role profissional
-    if usuario.role != RoleUsuario.profissional:
+    # Permite acesso para role profissional OU super_admin
+    if usuario.role != RoleUsuario.profissional and usuario.role != RoleUsuario.super_admin:
         link_admin = f'<a href="/admin/login" class="btn btn-sm btn-outline mt-2">Ir para Gestão Interna</a>'
         if request.headers.get("hx-request"):
             return templates.TemplateResponse(
@@ -283,7 +301,7 @@ def login_profissional(
     if not request.headers.get("hx-request"):
         response = RedirectResponse(url="/profissional", status_code=status.HTTP_303_SEE_OTHER)
 
-    _set_session_cookies(response, usuario)
+    _set_session_cookies(response, usuario, active_portal="profissional")
     return response
 
 
@@ -299,12 +317,34 @@ def logout_profissional():
 # ---------------------------------------------------------------------------
 # Logout Geral
 # ---------------------------------------------------------------------------
+@router.post("/auth/switch-portal")
+def switch_portal(
+    request: Request,
+    portal: str = Form(...),
+):
+    """
+    Altera o portal ativo do super_admin sem fazer logout.
+    Aceita: admin, empresa, profissional.
+    """
+    if portal not in ("admin", "empresa", "profissional"):
+        raise HTTPException(status_code=400, detail="Portal inválido")
+
+    response = RedirectResponse(url=f"/{portal}" if portal != "admin" else "/admin",
+                                status_code=status.HTTP_303_SEE_OTHER)
+    # Mantém cookies de sessão, apenas altera o active_portal
+    response.set_cookie(key=COOKIE_ACTIVE_PORTAL, value=portal,
+                        httponly=True, samesite="lax", secure=False)
+    return response
+
+
 @router.post("/auth/logout")
 def logout_all():
     response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
     response.delete_cookie(COOKIE_ADMIN)
     response.delete_cookie(COOKIE_EMPRESA)
     response.delete_cookie(COOKIE_PROFISSIONAL)
+    response.delete_cookie(COOKIE_ACTIVE_PORTAL)
+    response.delete_cookie(COOKIE_IS_SUPER_ADMIN)
     return response
 
 
