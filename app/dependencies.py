@@ -83,7 +83,7 @@ def get_current_empresa(request: Request, db: Session = Depends(get_db)) -> Opti
 
 def get_current_empresa_required(request: Request, db: Session = Depends(get_db)) -> Usuario:
     emp = get_current_empresa(request, db)
-    if not emp or (emp.role != RoleUsuario.empresa and emp.role != RoleUsuario.super_admin):
+    if not emp or emp.role != RoleUsuario.empresa:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Acesso negado: faça login no Portal Corporativo de Empresa."
@@ -100,12 +100,12 @@ def get_current_profissional(request: Request, db: Session = Depends(get_db)) ->
 
 def get_current_profissional_required(request: Request, db: Session = Depends(get_db)) -> Usuario:
     prof = get_current_profissional(request, db)
-    if not prof:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Não autenticado"
-        )
-    if prof.role != RoleUsuario.profissional and prof.role != RoleUsuario.super_admin:
+    if not prof or prof.role != RoleUsuario.profissional:
+        if not prof:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Não autenticado"
+            )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Acesso negado: faça login no App do Profissional."
