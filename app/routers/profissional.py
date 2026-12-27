@@ -2,7 +2,7 @@ import hashlib
 import json
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -149,7 +149,63 @@ def listar_vagas_partial(
         prof = db.query(Profissional).first()
     prof_pendente = prof is not None and prof.status_aprovacao != "verificado"
 
+    # Buscar vagas já aceitas/finalizadas do profissional para verificar conflito de agenda
+    vagas_aceitas_prof = []
+    if prof:
+        vagas_aceitas_prof = (
+            db.query(Vaga)
+            .filter(
+                Vaga.profissional_id == prof.id,
+                Vaga.status.in_(["aceita", "finalizada"]),
+            )
+            .all()
+        )
+
     vagas = db.query(Vaga).filter(Vaga.status == "aberta").order_by(Vaga.criado_em.desc()).all()
+
+    # Filtrar vagas que estariam em conflito de agenda para este profissional
+    if prof and vagas_aceitas_prof:
+        vagas_filtradas = []
+        for vaga in vagas:
+            # Para pacotes, verificar cada data do pacote
+            datas_pacote = []
+            if vaga.datas_vaga:
+                try:
+                    import json as _json
+                    datas_pacote = _json.loads(vaga.datas_vaga)
+                except Exception:
+                    datas_pacote = []
+            if not datas_pacote and vaga.data_vaga:
+                datas_pacote = [vaga.data_vaga.isoformat()]
+
+            em_conflito = False
+            for d_iso in datas_pacote:
+                try:
+                    d = date.fromisoformat(d_iso)
+                except Exception:
+                    continue
+                # Verificar conflito com cada vaga já aceita do profissional
+                for va in vagas_aceitas_prof:
+                    if va.data_vaga == d:
+                        # Mesma data - verificar sobreposição de horário
+                        from app.services.regras_negocio import (
+                            _hora_para_minutos,
+                            _horarios_sobrepoem,
+                        )
+                        e1 = _hora_para_minutos(vaga.hora_entrada)
+                        s1 = _hora_para_minutos(vaga.hora_saida)
+                        e2 = _hora_para_minutos(va.hora_entrada)
+                        s2 = _hora_para_minutos(va.hora_saida)
+                        if _horarios_sobrepoem(e1, s1, e2, s2):
+                            em_conflito = True
+                            break
+                if em_conflito:
+                    break
+
+            if not em_conflito:
+                vagas_filtradas.append(vaga)
+        vagas = vagas_filtradas
+
     vagas = _enriquecer_vagas_pacote(vagas)
 
     # Validar integridade dos JSONs
@@ -303,13 +359,29 @@ def aceitar_vaga(
         db.rollback()
         raise http_ex
     except ValueError as ve:
-        # Trava de negócio (ex.: habitualidade) — retorna mensagem limpa e legível
+        # Trava de negócio (ex.: habitualidade, conflito de agenda) — retorna HTML vazio
+        # para não quebrar o swap do HTMX, mas dispara vagaAceita para refrescar as listas.
+        # A mensagem de erro fica no corpo para o htmx:responseError exibir no toast.
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(ve))
+        return HTMLResponse(
+            content=str(ve),
+            status_code=400,
+            headers={
+                "HX-Trigger": "vagaAceita",
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            },
+        )
     except Exception as e:
         db.rollback()
         logger.exception("Erro ao aceitar vaga")
-        raise HTTPException(status_code=400, detail=f"Erro ao aceitar: {str(e)}")
+        return HTMLResponse(
+            content=f"Erro ao aceitar: {str(e)}",
+            status_code=400,
+            headers={
+                "HX-Trigger": "vagaAceita",
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            },
+        )
 
     registrar_auditoria(db, usuario.id, "ACEITAR_VAGA", "Vaga", vaga.id, f"Vaga #{vaga.id} aceita (lote: {vaga.lote_id or 'única'})")
 
