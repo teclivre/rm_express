@@ -14,7 +14,7 @@
   </ul>
 </div>
 {% endif %}
-<div class="card card-bordered bg-base-100 border border-base-300 shadow-sm p-4 flex items-center justify-between animate-in fade-in slide-up"
+<div class="vaga-card--entering card card-bordered bg-base-100 border border-base-300 shadow-sm p-4 flex items-center justify-between animate-in fade-in slide-up"
      data-vaga-id="{{ vaga.id }}"
      data-vaga-titulo="{{ vaga.titulo }}"
      data-vaga-local="{{ vaga.local }}"
@@ -48,7 +48,7 @@
               {% for d_iso in datas_pacote %}
                 {% set _dia_br = d_iso[8:10] ~ '/' ~ d_iso[5:7] ~ '/' ~ d_iso[0:4] %}
                 {% set _valor_dia = valor_por_dia[d_iso] if d_iso in valor_por_dia else vaga.valor_diaria %}
-                <div class="bg-white/50 border border-[#0B5780]/20 rounded p-1.5">
+                <div class="data-valor-item bg-white/50 border border-[#0B5780]/20 rounded p-1.5">
                   <div class="flex justify-between items-center mb-0.5">
                     <span class="text-[10px] text-slate-600">{{ _dia_br }}</span>
                     <span class="text-xs font-bold text-[#F39200]">R$ {{ "%.2f"|format(_valor_dia) }}</span>
@@ -71,9 +71,9 @@
             </div>
             {% endif %}
           {% else %}
-            <p class="text-xs font-bold text-[#F39200] mt-1">
-              R$ {{ "%.2f"|format(vaga.valor_diaria) }} por diária
-            </p>
+            <div class="data-valor-item mt-1">
+              <span class="text-xs font-bold text-[#F39200]">R$ {{ "%.2f"|format(vaga.valor_diaria) }} por diária</span>
+            </div>
           {% endif %}
         </div>
         {% if vaga.lote_id or (vaga.quantidade_diarias and vaga.quantidade_diarias > 1) %}

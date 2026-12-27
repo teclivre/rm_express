@@ -14,7 +14,14 @@
 
 {% for diari in diarias %}
 {% set datas_pacote = diari.datas_vaga|from_json if diari.datas_vaga else [] %}
-<div class="premium-card p-4 space-y-3">
+<div class="vaga-card--entering premium-card p-4 space-y-3 animate-in fade-in slide-up"
+     data-vaga-id="{{ diari.id }}"
+     data-vaga-titulo="{{ diari.titulo }}"
+     data-vaga-local="{{ diari.local }}"
+     data-vaga-datas="{{ datas_pacote | join(' | ') if datas_pacote else (diari.data_vaga.strftime('%d/%m/%Y') if diari.data_vaga else '') }}"
+     data-vaga-valor-total="{{ "%.2f"|format(diari.valor_final) if diari.valor_final else 0 }}"
+     data-vaga-valor-media="{{ "%.2f"|format(diari.valor_diaria) if diari.valor_diaria else 0 }}"
+     data-vaga-quantidade="{{ diari.quantidade_diarias if diari.quantidade_diarias else 1 }}">
   <div class="flex items-center justify-between">
     <div>
       <h3 class="font-bold text-slate-900">{{ diari.titulo }}</h3>
