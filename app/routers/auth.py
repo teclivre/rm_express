@@ -27,6 +27,32 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Helpers de sessão unificada para o Super Admin
+# ---------------------------------------------------------------------------
+def _set_session_cookies(response, usuario: Usuario) -> None:
+    """
+    Define os cookies de sessão do(s) portal(is) a que o usuario tem acesso.
+
+    Usuarios comuns recebem apenas o cookie do portal ao qual pertencem.
+    O super_admin eh "o email que faz tudo": ao logar em qualquer portal,
+    recebe os cookies de sessao de TODOS os portais (Gestao, Empresa e
+    Profissional), podendo navegar livremente por qualquer area com um
+    unico login.
+    """
+    kwargs = dict(httponly=True, samesite="lax", secure=False)
+    if usuario.role == RoleUsuario.super_admin:
+        response.set_cookie(key=COOKIE_ADMIN, value=usuario.email, **kwargs)
+        response.set_cookie(key=COOKIE_EMPRESA, value=usuario.email, **kwargs)
+        response.set_cookie(key=COOKIE_PROFISSIONAL, value=usuario.email, **kwargs)
+    elif usuario.role in (RoleUsuario.super_admin, RoleUsuario.operacional, RoleUsuario.financeiro, RoleUsuario.comercial):
+        response.set_cookie(key=COOKIE_ADMIN, value=usuario.email, **kwargs)
+    elif usuario.role == RoleUsuario.empresa:
+        response.set_cookie(key=COOKIE_EMPRESA, value=usuario.email, **kwargs)
+    elif usuario.role == RoleUsuario.profissional:
+        response.set_cookie(key=COOKIE_PROFISSIONAL, value=usuario.email, **kwargs)
+
+
+# ---------------------------------------------------------------------------
 # Gestão / Admin Login & Logout
 # ---------------------------------------------------------------------------
 @router.get("/admin/login")
@@ -66,7 +92,7 @@ def login_admin(
     if not request.headers.get("hx-request"):
         response = RedirectResponse(url="/admin", status_code=status.HTTP_303_SEE_OTHER)
 
-    response.set_cookie(key=COOKIE_ADMIN, value=usuario.email, httponly=True, samesite="lax", secure=False)
+    _set_session_cookies(response, usuario)
     return response
 
 
@@ -74,6 +100,8 @@ def login_admin(
 def logout_admin():
     response = RedirectResponse(url="/admin/login?deslogado=1", status_code=status.HTTP_303_SEE_OTHER)
     response.delete_cookie(COOKIE_ADMIN)
+    response.delete_cookie(COOKIE_EMPRESA)
+    response.delete_cookie(COOKIE_PROFISSIONAL)
     return response
 
 
@@ -129,14 +157,16 @@ def login_empresa(
     if not request.headers.get("hx-request"):
         response = RedirectResponse(url="/empresa", status_code=status.HTTP_303_SEE_OTHER)
 
-    response.set_cookie(key=COOKIE_EMPRESA, value=usuario.email, httponly=True, samesite="lax", secure=False)
+    _set_session_cookies(response, usuario)
     return response
 
 
 @router.post("/empresa/logout")
 def logout_empresa():
     response = RedirectResponse(url="/empresa/login?deslogado=1", status_code=status.HTTP_303_SEE_OTHER)
+    response.delete_cookie(COOKIE_ADMIN)
     response.delete_cookie(COOKIE_EMPRESA)
+    response.delete_cookie(COOKIE_PROFISSIONAL)
     return response
 
 
@@ -192,13 +222,15 @@ def login_profissional(
     if not request.headers.get("hx-request"):
         response = RedirectResponse(url="/profissional", status_code=status.HTTP_303_SEE_OTHER)
 
-    response.set_cookie(key=COOKIE_PROFISSIONAL, value=usuario.email, httponly=True, samesite="lax", secure=False)
+    _set_session_cookies(response, usuario)
     return response
 
 
 @router.post("/profissional/logout")
 def logout_profissional():
     response = RedirectResponse(url="/profissional/login?deslogado=1", status_code=status.HTTP_303_SEE_OTHER)
+    response.delete_cookie(COOKIE_ADMIN)
+    response.delete_cookie(COOKIE_EMPRESA)
     response.delete_cookie(COOKIE_PROFISSIONAL)
     return response
 
@@ -257,17 +289,28 @@ def cadastro_empresa(
     endereco: Optional[str] = Form(None),
     db: Session = Depends(get_db),
 ):
-    if db.query(Usuario).filter(Usuario.email == email.strip()).first():
+    email_clean = email.strip()
+    cnpj_clean = cnpj.strip()
+
+    if db.query(Usuario).filter(Usuario.email == email_clean).first():
         return templates.TemplateResponse(
             request=request,
-            name="cadastro_empresa.html",
-            context={"request": request, "erro_msg": "E-mail já cadastrado."},
+            name="partials/popup_erro_cadastro.html",
+            context={
+                "request": request,
+                "erro_msg": f"Já existe um cadastro com o e-mail <strong>{email_clean}</strong>.",
+                "url_voltar": "/cadastro/empresa",
+            },
         )
-    if db.query(Empresa).filter(Empresa.cnpj == cnpj.strip()).first():
+    if db.query(Empresa).filter(Empresa.cnpj == cnpj_clean).first():
         return templates.TemplateResponse(
             request=request,
-            name="cadastro_empresa.html",
-            context={"request": request, "erro_msg": "CNPJ já cadastrado."},
+            name="partials/popup_erro_cadastro.html",
+            context={
+                "request": request,
+                "erro_msg": f"Já existe um cadastro com o CNPJ <strong>{cnpj_clean}</strong>.",
+                "url_voltar": "/cadastro/empresa",
+            },
         )
 
     usuario = Usuario(
@@ -307,17 +350,28 @@ def cadastro_profissional(
     telefone: Optional[str] = Form(None),
     db: Session = Depends(get_db),
 ):
-    if db.query(Usuario).filter(Usuario.email == email.strip()).first():
+    email_clean = email.strip()
+    cpf_clean = cpf.strip()
+
+    if db.query(Usuario).filter(Usuario.email == email_clean).first():
         return templates.TemplateResponse(
             request=request,
-            name="cadastro_profissional.html",
-            context={"request": request, "erro_msg": "E-mail já cadastrado."},
+            name="partials/popup_erro_cadastro.html",
+            context={
+                "request": request,
+                "erro_msg": f"Já existe um cadastro com o e-mail <strong>{email_clean}</strong>.",
+                "url_voltar": "/cadastro/profissional",
+            },
         )
-    if db.query(Profissional).filter(Profissional.cpf == cpf.strip()).first():
+    if db.query(Profissional).filter(Profissional.cpf == cpf_clean).first():
         return templates.TemplateResponse(
             request=request,
-            name="cadastro_profissional.html",
-            context={"request": request, "erro_msg": "CPF já cadastrado."},
+            name="partials/popup_erro_cadastro.html",
+            context={
+                "request": request,
+                "erro_msg": f"Já existe um cadastro com o CPF <strong>{cpf_clean}</strong>.",
+                "url_voltar": "/cadastro/profissional",
+            },
         )
 
     usuario = Usuario(

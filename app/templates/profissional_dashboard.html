@@ -119,13 +119,20 @@
   function verificarNovasVagas(evt) {
     try {
       const resposta = evt.detail.xhr.responseText;
-      // Extrair IDs das vagas do HTML retornado
+
+      // Parsear o HTML para encontrar cards de vagas por atributo data-vaga-id
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(resposta, "text/html");
+      const cards = doc.querySelectorAll("[data-vaga-id]");
+
+      if (cards.length === 0) return;
+
+      // Extrair IDs dos cards encontrados
       const idsNoHtml = [];
-      const regex = /vagas\/(\d+)\/aceitar/g;
-      let match;
-      while ((match = regex.exec(resposta)) !== null) {
-        idsNoHtml.push(parseInt(match[1]));
-      }
+      cards.forEach(card => {
+        const id = parseInt(card.getAttribute("data-vaga-id"));
+        if (!isNaN(id)) idsNoHtml.push(id);
+      });
 
       if (idsNoHtml.length === 0) return;
 
@@ -151,21 +158,42 @@
 
   function extrairDadosVaga(html, vagaId) {
     try {
-      // Procurar o card da vaga pelo ID
-      const start = html.indexOf(`vagas/${vagaId}/aceitar`);
-      if (start === -1) return null;
+      // Criar um elemento temporário para parsear o HTML retornado pelo HTMX
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, "text/html");
 
-      // Procurar o título (h3 antes do botão aceitar)
-      const trecho = html.substring(Math.max(0, start - 500), start + 200);
+      // Encontrar o card da vaga pelo atributo data-vaga-id (muito mais robusto que regex)
+      const card = doc.querySelector(`[data-vaga-id="${vagaId}"]`);
+      if (!card) return null;
 
-      const tituloMatch = trecho.match(/<h3[^>]*class="font-bold text-slate-900"[^>]*>([^<]+)<\/h3>/);
-      const valorMatch = trecho.match(/R\$ ([\d.,]+)/);
+      // Ler dados diretamente dos atributos data- do card
+      const titulo = card.getAttribute("data-vaga-titulo") || "Nova Vaga";
+      const local = card.getAttribute("data-vaga-local") || "";
+      const datasStr = card.getAttribute("data-vaga-datas") || "";
+      const valorTotal = card.getAttribute("data-vaga-valor-total") || "0";
+      const valorMedia = card.getAttribute("data-vaga-valor-media") || "0";
+      const quantidade = card.getAttribute("data-vaga-quantidade") || "1";
+
+      // Converter string de datas (separadas por " | ") em array
+      const datas = datasStr ? datasStr.split(" | ").filter(Boolean) : [];
+
+      // Valor para exibição: se houver múltiplas datas com preços diferentes, mostrar o total
+      let valorExibicao;
+      if (datas.length > 1) {
+        valorExibicao = `R$ ${valorTotal} (pacote ${datas.length} dias)`;
+      } else {
+        valorExibicao = `R$ ${valorMedia}`;
+      }
 
       return {
-        titulo: tituloMatch ? tituloMatch[1].trim() : "Nova Vaga",
-        valor: valorMatch ? `R$ ${valorMatch[1]}` : "",
-        local: "",
-        data: "",
+        titulo: titulo,
+        valor: valorExibicao,
+        local: local,
+        data: datas.length > 0 ? datas.join(" · ") : "",
+        datas: datas,
+        valorTotal: parseFloat(valorTotal) || 0,
+        valorMedia: parseFloat(valorMedia) || 0,
+        quantidade: parseInt(quantidade) || 1,
       };
     } catch (e) {
       return null;

@@ -126,7 +126,7 @@ def exigir_roles_html(roles_permitidos: List[RoleUsuario]):
         elif path.startswith("/empresa"):
             user = get_current_empresa(request, db)
             redirect_target = "/empresa/login?erro=sem_permissao"
-        elif path.startswith("/profissional"):
+        elif path.startswith("/profissional") or path.startswith("/profissionais"):
             user = get_current_profissional(request, db)
             redirect_target = "/profissional/login?erro=sem_permissao"
         else:

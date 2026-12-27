@@ -204,3 +204,104 @@
 .toast-info .toast-icon {
   color: #0B5780;
 }
+
+/* ============================================
+   TABELA DE VAGAS - Portal Empresa
+   Remove espaços brancos indesejados e mantém
+   layout compacto entre cabeçalho e primeira linha.
+   ============================================ */
+
+/* Garante que o tbody não tenha altura mínima ou padding excessivo */
+#tabela-vagas {
+  scroll-margin-top: 80px; /* compensa o header fixo (glass-bar h-16 ~ 64px + margem) */
+  min-height: 0 !important;
+  height: auto !important;
+}
+
+/* Remove qualquer altura fixa ou min-height nas linhas da tabela */
+#tabela-vagas tr {
+  min-height: 0 !important;
+  height: auto !important;
+}
+
+/* Remove padding excessivo nas células de cabeçalho (thead vem ANTES do tbody no HTML) */
+#tabela-vagas table thead th,
+#tabela-vagas.closest('table') thead th,
+.table-zebra thead th,
+#tabela-vagas ~ thead th,
+table.table-zebra > thead > tr > th,
+table.table > thead > tr > th {
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+}
+
+/* Força o thead da tabela de vagas a ser compacto */
+#tabela-vagas {
+  scroll-margin-top: 80px; /* compensa o header fixo (glass-bar h-16 ~ 64px + margem) */
+  min-height: 0 !important;
+  height: auto !important;
+  display: table-row-group !important;
+}
+
+/* Remove qualquer altura fixa ou min-height nas linhas da tabela */
+#tabela-vagas tr {
+  min-height: 0 !important;
+  height: auto !important;
+  line-height: 1.4 !important;
+}
+
+/* Remove espaçamento extra do table-zebra / daisyUI na tabela de vagas */
+.table-zebra > tbody > tr {
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+}
+
+/* Espaçamento compacto e uniforme entre linhas/cards de pacote */
+#tabela-vagas tr.bg-\[#e6f0f5\],
+#tabela-vagas tr.bg-slate-50/30 {
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+}
+
+/* Garante que o grupo de pacote comece colado logo abaixo do cabeçalho */
+#tabela-vagas tr:first-child {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+/* Remove qualquer linha vazia ou spacer oculto */
+#tabela-vagas tr:empty,
+#tabela-vagas tr[style*="display: none"],
+#tabela-vagas tr[style*="visibility: hidden"] {
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+}
+
+/* Container da tabela sem altura fixa */
+.overflow-x-auto > table {
+  min-height: 0 !important;
+  height: auto !important;
+}
+
+/* Remove margem do overflow-x-auto que pode criar buraco */
+.overflow-x-auto {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+/* Ações Editar/Excluir - manter alinhamento à direita sem espaço extra */
+#tabela-vagas td[class*="text-right"] {
+  padding-top: 1rem !important;
+  padding-bottom: 1rem !important;
+}
+
+/* Reduz padding nas células de dados da tabela de vagas */
+#tabela-vagas td {
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
+}

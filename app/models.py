@@ -94,7 +94,14 @@ class Vaga(Base):
     total_horas: Mapped[float] = mapped_column(Float, default=8.0)
     valor_hora_base: Mapped[float] = mapped_column(Float, default=18.75)
     taxa_cancelamento: Mapped[float] = mapped_column(Float, default=0.0)
-    lote_id: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, index=True)  # Agrupa diárias de múltiplas datas em um único pacote
+
+    # --- Campos de Pacote Único (múltiplas datas) ---
+    datas_vaga: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # JSON array de strings ISO (YYYY-MM-DD)
+    valor_por_diaria: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # JSON object: { "YYYY-MM-DD": valor, ... }
+    quantidade_diarias: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # número de datas no pacote
+    data_inicial: Mapped[Optional[date]] = mapped_column(Date, nullable=True)  # primeira data do pacote
+    data_final: Mapped[Optional[date]] = mapped_column(Date, nullable=True)  # última data do pacote
+    lote_id: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, index=True)  # mantido para compatibilidade
 
     empresa: Mapped["Empresa"] = relationship(back_populates="vagas")
     profissional: Mapped[Optional["Profissional"]] = relationship()

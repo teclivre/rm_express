@@ -23,7 +23,8 @@
       hx-post="/empresas/vagas"
       hx-target="#tabela-vagas"
       hx-swap="beforeend"
-      hx-on::before-request="document.getElementById('erro-publicar')?.classList.add('hidden')"
+      hx-on::before-request="document.getElementById('erro-publicar')?.classList.add('hidden'); if (typeof datasSelecionadas !== 'undefined') { document.getElementById('input-datas-vagas').value = datasSelecionadas.join(','); }"
+      hx-on::submit="document.getElementById('input-datas-vagas').value = (typeof datasSelecionadas !== 'undefined' ? datasSelecionadas : []).join(',');"
       hx-on::after-request="if (event.detail.successful && event.detail.requestConfig?.verb === 'post' && event.detail.requestConfig?.path === '/empresas/vagas') fecharModal();"
       class="space-y-4"
     >
@@ -160,7 +161,9 @@
         >
           Cancelar
         </button>
-        <button type="submit" class="btn btn-accent">
+        <button type="submit" class="btn btn-accent"
+          hx-include="[name='datas_vagas']"
+          hx-on::click="document.getElementById('input-datas-vagas').value = datasSelecionadas.join(',')">
           Publicar Diária(s)
         </button>
       </div>
@@ -185,12 +188,40 @@
     datasSelecionadas.push(novaData);
     datasSelecionadas.sort();
     atualizarListaDatas();
+    dispararCotacao();
     input.value = "";
   }
 
   function removerData(data) {
     datasSelecionadas = datasSelecionadas.filter(d => d !== data);
     atualizarListaDatas();
+    dispararCotacao();
+  }
+
+  function dispararCotacao() {
+    // Dispara cotação automática quando as datas mudam, para que #cotacao-resultado reflita o pacote
+    const form = document.querySelector('form[hx-post="/empresas/vagas"]');
+    if (!form) return;
+
+    const titulo = form.querySelector("[name='titulo']").value;
+    const local = form.querySelector("[name='local']").value || "São José dos Campos - SP";
+    const horaEntrada = form.querySelector("[name='hora_entrada']").value || "08:00";
+    const horaSaida = form.querySelector("[name='hora_saida']").value || "17:00";
+    const datasVagas = datasSelecionadas.join(",");
+
+    if (!titulo || !datasVagas) return;
+
+    htmx.ajax("POST", "/empresas/vagas/cotar", {
+      target: "#cotacao-resultado",
+      swap: "innerHTML",
+      values: {
+        titulo: titulo,
+        datas_vagas: datasVagas,
+        local: local,
+        hora_entrada: horaEntrada,
+        hora_saida: horaSaida,
+      },
+    });
   }
 
   function atualizarListaDatas() {
@@ -202,10 +233,13 @@
 
     container.innerHTML = "";
     datasSelecionadas.forEach((data, index) => {
+      // data está em ISO (YYYY-MM-DD); exibe em dd/mm/aaaa nos chips
+      const parts = data.split("-");
+      const dataBr = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : data;
       const tag = document.createElement("div");
       tag.className = "flex items-center gap-2 px-3 py-1.5 bg-[#e6f0f5] text-[#0B5780] rounded-full text-xs font-medium border border-[#0B5780]/30";
       tag.innerHTML = `
-        <span>${data}</span>
+        <span>${dataBr}</span>
         <button type="button" onclick="removerData('${data}')" class="text-[#0B5780] hover:text-[#09476b] p-0.5">
           <i data-lucide="x" class="w-3 h-3"></i>
         </button>
@@ -230,6 +264,22 @@
       const minhaSeq = sequenciaRequisicao;
       requisicaoPendente = minhaSeq;
       evt.detail.request.seq = minhaSeq;
+    }
+
+    // Garante que datas_vagas (múltiplas datas) seja enviado no POST /empresas/vagas
+    const elt = evt.detail.elt;
+    if (elt && elt.tagName === "FORM" && elt.getAttribute("hx-post") === "/empresas/vagas") {
+      const hiddenInput = document.getElementById("input-datas-vagas");
+      if (hiddenInput && hiddenInput.value) {
+        const params = evt.detail.parameters;
+        if (params instanceof FormData) {
+          params.set("datas_vagas", hiddenInput.value);
+        } else if (params instanceof URLSearchParams) {
+          params.set("datas_vagas", hiddenInput.value);
+        } else if (typeof params === "object" && params !== null) {
+          params["datas_vagas"] = hiddenInput.value;
+        }
+      }
     }
   });
 

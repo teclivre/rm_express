@@ -107,7 +107,7 @@
               <td class="py-3 text-slate-600">{{ p.cpf }}</td>
               <td class="py-3 text-slate-600">{{ p.telefone or '--' }}</td>
               <td class="py-3">
-                <span class="badge {% if p.status_aprovacao == 'verificado' %}badge-success{% else %}badge-warning{% else %}badge-outline{% endif %} badge-xs px-2.5 py-1 rounded-full text-xs font-semibold">
+                <span class="badge {% if p.status_aprovacao == 'verificado' %}badge-success{% elif p.status_aprovacao == 'pendente_docs' %}badge-warning{% else %}badge-outline{% endif %} badge-xs px-2.5 py-1 rounded-full text-xs font-semibold">
                   {{ p.status_aprovacao }}
                 </span>
               </td>

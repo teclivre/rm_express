@@ -1,18 +1,20 @@
 from contextlib import asynccontextmanager
 from typing import Optional
+import json
 from fastapi import FastAPI, Request, Depends, status
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.database import engine, migrar_schema_sqlite
-from app.models import Base, Usuario
+from app.models import Base, Usuario, RoleUsuario
 import app.models  # noqa: F401
 from app.routers import auth, admin, empresa, profissional, enderecos
 from app.dependencies import (
     get_current_empresa_required,
     get_current_profissional_required,
     RedirectException,
+    exigir_roles_html,
 )
 
 templates = Jinja2Templates(directory="app/templates")
@@ -31,6 +33,27 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+def from_json_filter(val):
+    """Filtro Jinja para fazer parse de string JSON."""
+    if val:
+        try:
+            return json.loads(val)
+        except Exception:
+            return []
+    return []
+
+
+def get_item(d, key):
+    """Função global Jinja para acessar item de dicionário por chave."""
+    if isinstance(d, dict):
+        return d.get(key)
+    return None
+
+
+templates.env.filters["from_json"] = from_json_filter
+templates.env.globals["get_item"] = get_item
 
 
 @app.exception_handler(RedirectException)
@@ -63,7 +86,7 @@ def empresa_page(
 @app.get("/profissional")
 def profissional_page(
     request: Request,
-    usuario: Usuario = Depends(get_current_profissional_required),
+    usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
 ):
     return templates.TemplateResponse(
         request=request,

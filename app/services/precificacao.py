@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone, timedelta
+from types import SimpleNamespace
 from typing import Dict, Any, Optional, List, Tuple
 from sqlalchemy.orm import Session
 from app.models import RegraPrecificacao, Vaga, Profissional
@@ -429,3 +430,88 @@ def calcular_valor_diaria(
             "calculado_em": datetime.now(timezone.utc).isoformat()
         }
     }
+
+
+def calcular_valor_pacote(
+    db: Session,
+    funcao: str,
+    datas_iso: List[str],
+    regiao_sjc: str = "São José dos Campos - SP",
+    hora_entrada: str = "08:00",
+    hora_saida: str = "17:00",
+    consultar_banco: bool = True,
+) -> Dict[str, Any]:
+    """
+    Calcula o valor de um pacote de múltiplas datas.
+    Retorna detalhamento por data (cada uma com seu valor individual, considerando
+    urgência específica de cada data) e o valor total somado do pacote.
+
+    Todas as datas internas são ISO (YYYY-MM-DD). A formatação dd/mm/aaaa fica
+    a cargo da camada de apresentação (templates/JS).
+    """
+    from datetime import date as _date
+
+    datas_parse: List[_date] = []
+    for d_iso in datas_iso:
+        try:
+            datas_parse.append(_date.fromisoformat(d_iso.strip()))
+        except Exception:
+            raise ValueError(f"Data inválida: {d_iso}. Use o formato YYYY-MM-DD.")
+
+    if not datas_parse:
+        raise ValueError("Pelo menos uma data deve ser informada.")
+
+    detalhamento_por_data: List[SimpleNamespace] = []
+    total_pacote = 0.0
+
+    for d in datas_parse:
+        resultado = calcular_valor_diaria(
+            db=db,
+            funcao=funcao,
+            regiao_sjc=regiao_sjc,
+            data_inicio=d,
+            hora_entrada=hora_entrada,
+            hora_saida=hora_saida,
+            consultar_banco=consultar_banco,
+        )
+        valor_individual = resultado["valor_final"]
+        total_pacote += valor_individual
+        detalhamento_por_data.append(SimpleNamespace(
+            data_iso=d.isoformat(),
+            data_br=d.strftime("%d/%m/%Y"),
+            dia_semana=d.strftime("%A"),
+            valor_final=round(valor_individual, 2),
+            valor_base=resultado["valor_base"],
+            multiplicador_dinamico=resultado["multiplicador_dinamico"],
+            multiplicador_total=resultado["multiplicador_total"],
+            total_horas=resultado["total_horas"],
+            hora_entrada=resultado["hora_entrada"],
+            hora_saida=resultado["hora_saida"],
+            dia_especial=resultado.get("dia_especial"),
+            eh_feriado=resultado.get("eh_feriado"),
+            agendado_com_antecedencia=resultado.get("agendado_com_antecedencia"),
+            adicional_urgencia=resultado.get("adicional_urgencia", 0.0),
+            cruzou_meia_noite=resultado.get("cruzou_meia_noite", False),
+            valor_hora_base=resultado.get("valor_hora_base", 0.0),
+            detalhes_calculo=SimpleNamespace(
+                profissionais_disponiveis_analisados=resultado.get("detalhes_calculo", {}).get("profissionais_disponiveis_analisados", 0),
+            ),
+        ))
+
+    total_pacote = round(total_pacote, 2)
+    valor_medio_por_diaria = round(total_pacote / len(datas_parse), 2) if datas_parse else 0.0
+
+    return SimpleNamespace(
+        funcao=funcao,
+        regiao=regiao_sjc,
+        hora_entrada=hora_entrada,
+        hora_saida=hora_saida,
+        quantidade_diarias=len(datas_parse),
+        valor_por_diaria_media=valor_medio_por_diaria,
+        valor_total_pacote=total_pacote,
+        datas_iso=[d.isoformat() for d in datas_parse],
+        datas_br=[d.strftime("%d/%m/%Y") for d in datas_parse],
+        detalhamento_por_data=detalhamento_por_data,
+        periodo=f"{datas_parse[0].strftime('%d/%m/%Y')} a {datas_parse[-1].strftime('%d/%m/%Y')}" if len(datas_parse) > 1 else datas_parse[0].strftime("%d/%m/%Y"),
+        calculado_em=datetime.now(timezone.utc).isoformat(),
+    )

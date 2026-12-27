@@ -60,23 +60,23 @@
     </div>
     {% endif %}
 
-    <form hx-post="/empresa/login" class="space-y-4">
+    <form method="POST" class="space-y-4">
       <div class="form-control">
         <label class="label">
           <span class="label-text font-semibold text-slate-700">CNPJ ou E-mail</span>
         </label>
         <input type="text" name="login_id" class="input input-bordered" required placeholder="00.000.000/0000-00 ou empresa@email.com" />
       </div>
-      <div class="form-control relative">
+      <div class="form-control">
         <label class="label">
           <span class="label-text font-semibold text-slate-700">Senha</span>
         </label>
-        <div class="relative">
+        <div class="relative flex items-center w-full max-w-full overflow-hidden">
           <input
             id="senha-empresa"
             type="password"
             name="senha"
-            class="input input-bordered pr-11"
+            class="input input-bordered flex-1 min-w-0 w-full box-border pr-11"
             required
             autocomplete="current-password"
             placeholder="••••••••"
@@ -101,7 +101,7 @@
           </button>
         </div>
       </div>
-      <button type="submit" class="btn btn-primary">Acessar Painel da Empresa</button>
+      <button type="submit" class="btn !bg-[#F39200] hover:!bg-[#d98200] !text-white">Acessar Painel da Empresa</button>
     </form>
 
     <div class="mt-8 text-center border-t border-slate-100 pt-4">

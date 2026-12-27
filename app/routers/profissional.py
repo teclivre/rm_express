@@ -1,19 +1,23 @@
+import hashlib
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Vaga, Profissional, Checkin, Usuario
+from app.models import Vaga, Profissional, Checkin, Usuario, RoleUsuario
 from app.services.regras_negocio import (
     verificar_trava_habitualidade,
     calcular_distancia_metros,
     RAIO_MAXIMO_METROS,
 )
+from app.routers.empresa import get_taxa_cancelamento
 from app.schemas import CheckinRequest, CheckinOut
-from app.dependencies import get_current_profissional_required, registrar_auditoria
+from app.dependencies import exigir_roles_html, get_current_profissional_required, registrar_auditoria
 
 logger = logging.getLogger(__name__)
 
@@ -21,14 +25,67 @@ router = APIRouter(prefix="/profissionais", tags=["Profissionais"])
 templates = Jinja2Templates(directory="app/templates")
 
 
+def _from_json_filter(val):
+    """Filtro Jinja2 que faz parse de JSON com logging de erros para não mascarar dados corrompidos."""
+    if val is None or val == "":
+        return []
+    try:
+        return json.loads(val)
+    except Exception as e:
+        logger.warning(
+            "JSON corrompido no filtro 'from_json': valor=%s erro=%s",
+            val[:100] if val else val, str(e),
+        )
+        return []
+
+
+templates.env.filters["from_json"] = _from_json_filter
+
+
+def validar_integridade_pacotes(vagas: list) -> list[str]:
+    """Valida a integridade dos campos JSON das vagas. Retorna lista de mensagens de erro."""
+    erros = []
+    for vaga in vagas:
+        for campo in ("datas_vaga", "valor_por_diaria"):
+            valor = getattr(vaga, campo, None)
+            if not valor:
+                continue
+            try:
+                json.loads(valor)
+            except Exception as e:
+                erros.append(
+                    "Vaga #%s (%s): campo '%s' com JSON corrompido (%s)"
+                    % (vaga.id, vaga.titulo, campo, str(e))
+                )
+    return erros
+
+
 def _obter_profissional(db: Session, usuario: Usuario) -> Profissional | None:
     return db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
+
+
+def _enriquecer_vagas_pacote(vagas):
+    """Adiciona o campo 'valores_diferentes' a cada vaga que seja um pacote."""
+    import json
+    for vaga in vagas:
+        try:
+            datas = json.loads(vaga.datas_vaga) if vaga.datas_vaga else []
+            vp = json.loads(vaga.valor_por_diaria) if vaga.valor_por_diaria else {}
+        except Exception:
+            datas = []
+            vp = {}
+        if len(datas) > 1 and vp:
+            valores = [vp.get(d, vaga.valor_diaria) for d in datas]
+            vaga.valores_diferentes = len(set(valores)) > 1
+        else:
+            vaga.valores_diferentes = False
+    return vagas
 
 
 @router.get("/profissional")
 def dashboard_profissional(
     request: Request,
-    usuario: Usuario = Depends(get_current_profissional_required),
+    usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
 ):
     """Serve o dashboard HTML exclusivo do profissional."""
     return templates.TemplateResponse(
@@ -42,38 +99,73 @@ def dashboard_profissional(
 def listar_vagas_partial(
     request: Request,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(get_current_profissional_required),
+    usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
 ):
-    """Retorna fragmento HTML com lista de vagas disponíveis."""
+    """Retorna fragmento HTML com lista de vagas disponíveis (suporte a ETag para polling leve)."""
     vagas = db.query(Vaga).filter(Vaga.status == "aberta").order_by(Vaga.criado_em.desc()).all()
-    return templates.TemplateResponse(
+    vagas = _enriquecer_vagas_pacote(vagas)
+
+    # Validar integridade dos JSONs
+    erros_json = validar_integridade_pacotes(vagas)
+    if erros_json:
+        for erro in erros_json:
+            logger.warning("ERRO DE INTEGRIDADE JSON: %s", erro)
+
+    html = templates.TemplateResponse(
         request=request,
         name="partials/vaga_card.html",
-        context={"request": request, "vagas": vagas, "usuario": usuario}
-    )
+        context={"request": request, "vagas": vagas, "usuario": usuario, "erros_json": erros_json}
+    ).body
+
+    etag = hashlib.md5(html).hexdigest()
+    if_none_match = request.headers.get("if-none-match")
+    if if_none_match and if_none_match.strip('"') == etag:
+        return Response(status_code=304, headers={"ETag": f'"{etag}"'})
+
+    return Response(content=html, media_type="text/html", headers={"ETag": f'"{etag}"'})
 
 
 @router.get("/diarias-partial")
 def listar_minhas_diarias_partial(
     request: Request,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(get_current_profissional_required),
+    usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
 ):
-    """Retorna fragmento HTML com as diárias aceitas pelo profissional logado."""
+    """Retorna fragmento HTML com as diárias aceitas pelo profissional logado (suporte a ETag)."""
     prof = _obter_profissional(db, usuario)
     if not prof:
-        return templates.TemplateResponse(
+        html = templates.TemplateResponse(
             request=request,
             name="partials/diarias_aceitas.html",
             context={"request": request, "diarias": [], "usuario": usuario}
-        )
+        ).body
+        etag = hashlib.md5(html).hexdigest()
+        if_none_match = request.headers.get("if-none-match")
+        if if_none_match and if_none_match.strip('"') == etag:
+            return Response(status_code=304, headers={"ETag": f'"{etag}"'})
+        return Response(content=html, media_type="text/html", headers={"ETag": f'"{etag}"'})
 
     diarias = db.query(Vaga).filter(Vaga.profissional_id == prof.id, Vaga.status.in_(["aceita", "finalizada"])).order_by(Vaga.aceito_em.desc()).all()
-    return templates.TemplateResponse(
+    diarias = _enriquecer_vagas_pacote(diarias)
+
+    # Validar integridade dos JSONs
+    erros_json = validar_integridade_pacotes(diarias)
+    if erros_json:
+        for erro in erros_json:
+            logger.warning("ERRO DE INTEGRIDADE JSON: %s", erro)
+
+    html = templates.TemplateResponse(
         request=request,
         name="partials/diarias_aceitas.html",
-        context={"request": request, "diarias": diarias, "usuario": usuario}
-    )
+        context={"request": request, "diarias": diarias, "usuario": usuario, "erros_json": erros_json}
+    ).body
+
+    etag = hashlib.md5(html).hexdigest()
+    if_none_match = request.headers.get("if-none-match")
+    if if_none_match and if_none_match.strip('"') == etag:
+        return Response(status_code=304, headers={"ETag": f'"{etag}"'})
+
+    return Response(content=html, media_type="text/html", headers={"ETag": f'"{etag}"'})
 
 
 @router.post("/vagas/{vaga_id}/aceitar")
@@ -81,7 +173,7 @@ def aceitar_vaga(
     vaga_id: int,
     request: Request,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(get_current_profissional_required),
+    usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
 ):
     """Aceita uma vaga aberta. Se a vaga pertencer a um lote (múltiplas datas),
     aceita todas as vagas do lote como um único pacote."""
@@ -143,7 +235,7 @@ def cancelar_diaria(
     vaga_id: int,
     request: Request,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(get_current_profissional_required),
+    usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
 ):
     prof = _obter_profissional(db, usuario)
     if not prof:
@@ -167,7 +259,7 @@ def cancelar_diaria(
             aceito_em = aceito_em.astimezone(timezone.utc).replace(tzinfo=None)
 
         diferenca = agora_utc - (aceito_em or agora_utc)
-        taxa = round(vaga.valor_final * 0.10, 2) if diferenca > timedelta(minutes=60) else 0.0
+        taxa = get_taxa_cancelamento(db, vaga)
 
         vaga.taxa_cancelamento = taxa
         vaga.status = "aberta"
@@ -211,7 +303,7 @@ def registrar_checkin(
     latitude: float = Form(...),
     longitude: float = Form(...),
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(get_current_profissional_required),
+    usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
 ):
     prof = db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
     if not prof:

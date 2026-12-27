@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, time
+from datetime import datetime, timedelta, time, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
@@ -122,8 +122,13 @@ def admin_cancelar_vaga(
 
             # Regra de carência configurável
             referencia = vaga.aceito_em or vaga.criado_em
-            referencia = referencia.replace(tzinfo=None) if getattr(referencia, "tzinfo", None) is not None else referencia
-            diferenca = datetime.now() - referencia
+            # Normaliza para datetime aware (UTC) para comparação consistente
+            if referencia is not None:
+                if getattr(referencia, "tzinfo", None) is None:
+                    referencia = referencia.replace(tzinfo=timezone.utc)
+                else:
+                    referencia = referencia.astimezone(timezone.utc)
+            diferenca = datetime.now(timezone.utc) - referencia
 
             isento = (isento_taxa == "on")
             taxa = 0.0
@@ -349,6 +354,7 @@ def admin_equipe(
 
 @router.post("/equipe/criar")
 def criar_usuario_interno(
+    request: Request,
     email: str = Form(...),
     senha: str = Form(...),
     role: RoleUsuario = Form(...),
@@ -356,9 +362,17 @@ def criar_usuario_interno(
     usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.super_admin])),
 ):
     """Cria um novo usuário interno."""
-    existente = db.query(Usuario).filter(Usuario.email == email).first()
+    existente = db.query(Usuario).filter(Usuario.email == email.strip()).first()
     if existente:
-        raise HTTPException(status_code=400, detail="E-mail já cadastrado.")
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/popup_erro_cadastro.html",
+            context={
+                "request": request,
+                "erro_msg": f"Já existe um cadastro com o e-mail <strong>{email.strip()}</strong>.",
+                "url_voltar": "/admin/equipe",
+            },
+        )
 
     novo_u = Usuario(
         email=email,

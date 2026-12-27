@@ -34,6 +34,11 @@ def migrar_schema_sqlite(engine):
         "valor_hora_base": "FLOAT DEFAULT 18.75",
         "taxa_cancelamento": "FLOAT DEFAULT 0.0",
         "lote_id": "VARCHAR(50)",
+        "datas_vaga": "TEXT",
+        "valor_por_diaria": "TEXT",
+        "quantidade_diarias": "INTEGER",
+        "data_inicial": "DATE",
+        "data_final": "DATE",
     }
 
     try:
