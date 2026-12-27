@@ -676,7 +676,7 @@ html body.dark .form-cadastro-card {
 .vaga-row--entering {
   animation: vagaEntrar 220ms ease-out forwards;
   opacity: 0;
-  transform: translateY(12px);
+  transform: translateY(-4px);
 }
 
 @keyframes vagaEntrar {

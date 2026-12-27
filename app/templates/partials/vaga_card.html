@@ -16,7 +16,8 @@
   </td>
 </tr>
 {% endif %}
-<tr class="vaga-row--entering border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors animate-in fade-in slide-up"
+<tr id="vaga-row-{{ vaga.id }}"
+     class="border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors"
      data-vaga-id="{{ vaga.id }}"
      data-vaga-titulo="{{ vaga.titulo }}"
      data-vaga-local="{{ vaga.local }}"

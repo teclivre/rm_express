@@ -155,8 +155,9 @@
              hx-trigger="load, every 5s, vagaAceita from:body"
              hx-swap="innerHTML"
              hx-indicator="#lista-vagas-loading"
+             hx-on::beforeSwap="diffTableRows('lista-vagas', event)"
              hx-on::after-request="if(event.detail.xhr.status == 401 || event.detail.xhr.status == 403) { this.removeAttribute('hx-trigger'); }"
-             hx-on::after-request="verificarNovasVagas(event)">
+             hx-on::after-request="atualizarKPIs()">
           <div id="lista-vagas-loading" class="htmx-indicator flex justify-center py-8 hidden">
             <div class="loading loading-spinner loading-md text-accent"></div>
           </div>
@@ -198,7 +199,9 @@
         <tbody id="minhas-diarias" class="divide-y divide-slate-50 scroll-mt-20"
              hx-get="/profissionais/diarias-partial"
              hx-trigger="load, vagaAceita from:body, vagaCancelada from:body"
-             hx-swap="innerHTML">
+             hx-swap="innerHTML"
+             hx-on::beforeSwap="diffTableRows('minhas-diarias', event)"
+             hx-on::after-request="atualizarKPIs()">
           <tr>
             <td colspan="7" class="px-4 py-12 text-center text-slate-400 text-sm">
               <i data-lucide="clock" class="w-6 h-6 mx-auto mb-2 opacity-50"></i>
@@ -256,66 +259,111 @@
 </div>
 
 <script>
-  // Rastrear vagas já vistas para notificação de novas vagas
+  // ============================================
+  // DIFF POR ID - atualização cirúrgica das tabelas de vagas
+  // Mantém linhas existentes estáticas, anima apenas as novas
+  // ============================================
   let vagasVistas = new Set();
 
-  function verificarNovasVagas(evt) {
-    try {
-      const resposta = evt.detail.xhr.responseText;
+  function diffTableRows(targetId, event) {
+    // Impede o swap padrão do HTMX (innerHTML) que causaria piscar
+    if (event && event.detail) {
+      event.detail.shouldSwap = false;
+    }
 
-      // Parsear o HTML para encontrar cards de vagas por atributo data-vaga-id
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(resposta, "text/html");
-      const cards = doc.querySelectorAll("[data-vaga-id]");
+    const target = document.getElementById(targetId);
+    if (!target) return;
 
-      if (cards.length === 0) return;
+    const xhr = event && event.detail && event.detail.xhr;
+    if (!xhr || !xhr.responseText) return;
 
-      // Extrair IDs dos cards encontrados
-      const idsNoHtml = [];
-      cards.forEach(card => {
-        const id = parseInt(card.getAttribute("data-vaga-id"));
-        if (!isNaN(id)) idsNoHtml.push(id);
-      });
+    const newHtml = xhr.responseText.trim();
+    if (!newHtml) return;
 
-      if (idsNoHtml.length === 0) return;
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(newHtml, "text/html");
 
-      // Detectar vagas novas (não vistas antes)
-      const novasVagas = idsNoHtml.filter(id => !vagasVistas.has(id));
+    // Coletar IDs já presentes na tela
+    const existingRows = target.querySelectorAll("[data-vaga-id]");
+    const existingIds = new Set();
+    existingRows.forEach((row) => existingIds.add(row.getAttribute("data-vaga-id")));
 
-      // Marcar todas como vistas
-      idsNoHtml.forEach(id => vagasVistas.add(id));
+    // Parsear novas linhas do response
+    const newRows = doc.querySelectorAll("[data-vaga-id]");
+    const newIds = new Set();
 
-      // Se há vagas novas, mostrar popup da primeira (ou enfileirar)
-      if (novasVagas.length > 0) {
-        const vagaId = novasVagas[0];
-        // Extrair dados da vaga do HTML
-        const vagaData = extrairDadosVaga(resposta, vagaId);
-        if (vagaData) {
-          mostrarPopupNovaVaga(vagaId, vagaData);
+    newRows.forEach((row) => {
+      const id = row.getAttribute("data-vaga-id");
+      newIds.add(id);
+
+      if (existingIds.has(id)) {
+        // Linha já existe - mantém o nó DOM existente (não substitui)
+        row.remove(); // remove do documento parseado para não entrar no HTML de retorno
+      } else {
+        // Linha nova - adicionar classe de animação
+        row.classList.add("vaga-row--entering");
+        setTimeout(() => {
+          row.classList.remove("vaga-row--entering");
+        }, 220);
+
+        // Rastrear para notificação de nova vaga
+        const idNum = parseInt(id);
+        if (!isNaN(idNum) && !vagasVistas.has(idNum)) {
+          vagasVistas.add(idNum);
+          const vagaData = extrairDadosVagaFromElement(row);
+          if (vagaData) {
+            mostrarPopupNovaVaga(idNum, vagaData);
+          }
         }
       }
-    } catch (e) {
-      console.warn("Erro ao verificar novas vagas:", e);
+    });
+
+    // Remover linhas que não estão mais no response (aceitas/canceladas)
+    existingRows.forEach((row) => {
+      const id = row.getAttribute("data-vaga-id");
+      if (!newIds.has(id)) {
+        row.remove();
+      }
+    });
+
+    // Inserir novas linhas no início do tbody (novas vagas aparecem primeiro)
+    const newRowsHtml = Array.from(newRows)
+      .filter((row) => !existingIds.has(row.getAttribute("data-vaga-id")))
+      .map((row) => row.outerHTML)
+      .join("");
+
+    if (newRowsHtml) {
+      // Limpar estado vazio se houver
+      const emptyRow = target.querySelector('tr:not([data-vaga-id])');
+      if (emptyRow) emptyRow.remove();
+
+      const firstChild = target.firstElementChild;
+      if (firstChild) {
+        firstChild.insertAdjacentHTML("beforebegin", newRowsHtml);
+      } else {
+        target.insertAdjacentHTML("beforeend", newRowsHtml);
+      }
+
+      // Re-render ícones Lucide nas novas linhas
+      if (window.lucide && typeof window.lucide.createIcons === "function") {
+        window.lucide.createIcons(target);
+      }
     }
+
+    // Atualizar KPIs após diff
+    atualizarKPIs();
   }
 
-  function extrairDadosVaga(html, vagaId) {
+  function extrairDadosVagaFromElement(rowEl) {
     try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(html, "text/html");
-
-      const card = doc.querySelector(`[data-vaga-id="${vagaId}"]`);
-      if (!card) return null;
-
-      const titulo = card.getAttribute("data-vaga-titulo") || "Nova Vaga";
-      const local = card.getAttribute("data-vaga-local") || "";
-      const datasStr = card.getAttribute("data-vaga-datas") || "";
-      const valorTotal = card.getAttribute("data-vaga-valor-total") || "0";
-      const valorMedia = card.getAttribute("data-vaga-valor-media") || "0";
-      const quantidade = card.getAttribute("data-vaga-quantidade") || "1";
+      const titulo = rowEl.getAttribute("data-vaga-titulo") || "Nova Vaga";
+      const local = rowEl.getAttribute("data-vaga-local") || "";
+      const datasStr = rowEl.getAttribute("data-vaga-datas") || "";
+      const valorTotal = rowEl.getAttribute("data-vaga-valor-total") || "0";
+      const valorMedia = rowEl.getAttribute("data-vaga-valor-media") || "0";
+      const quantidade = rowEl.getAttribute("data-vaga-quantidade") || "1";
 
       const datas = datasStr ? datasStr.split(" | ").filter(Boolean) : [];
-
       let valorExibicao;
       if (datas.length > 1) {
         valorExibicao = `R$ ${valorTotal} (pacote ${datas.length} dias)`;
@@ -324,11 +372,10 @@
       }
 
       return {
-        titulo: titulo,
+        titulo,
         valor: valorExibicao,
-        local: local,
+        local,
         data: datas.length > 0 ? datas.join(" · ") : "",
-        datas: datas,
         valorTotal: parseFloat(valorTotal) || 0,
         valorMedia: parseFloat(valorMedia) || 0,
         quantidade: parseInt(quantidade) || 1,
@@ -338,6 +385,9 @@
     }
   }
 
+  // ============================================
+  // POPUP DE NOTIFICAÇÃO DE NOVA VAGA
+  // ============================================
   function mostrarPopupNovaVaga(vagaId, dados) {
     const popup = document.getElementById("popup-nova-vaga");
     if (!popup) return;
@@ -385,9 +435,7 @@
 
       if (resposta.ok) {
         fecharPopupNovaVaga();
-        // Disparar evento para atualizar ambas as listas
         document.body.dispatchEvent(new CustomEvent("vagaAceita"));
-        // Recarregar listas via HTMX (apenas fragmentos, sem reload da página)
         htmx.ajax("GET", "/profissionais/vagas-partial", { target: "#lista-vagas", swap: "innerHTML" });
         htmx.ajax("GET", "/profissionais/diarias-partial", { target: "#minhas-diarias", swap: "innerHTML" });
       } else {
@@ -422,13 +470,14 @@
 </script>
 
 <script>
-  // Atualizar KPIs após swap de fragmentos
+  // ============================================
+  // KPIs - contagem de vagas por status
+  // ============================================
   function atualizarKPIs() {
     const agora = new Date().toLocaleTimeString("pt-BR");
     const el = document.getElementById("ultima-atualizacao-vagas");
     if (el) el.textContent = agora;
 
-    // Contar cards/rows em cada lista
     const listaVagas = document.getElementById("lista-vagas");
     const minhasDiarias = document.getElementById("minhas-diarias");
 
@@ -441,7 +490,7 @@
 
     if (minhasDiarias) {
       const rows = minhasDiarias.querySelectorAll("[data-vaga-id]");
-      rows.forEach(row => {
+      rows.forEach((row) => {
         const statusEl = row.querySelector(".badge-accepted");
         if (statusEl) {
           const statusText = statusEl.textContent || "";
@@ -462,27 +511,11 @@
     if (countCanceladas) countCanceladas.textContent = canceladas;
   }
 
-  document.body.addEventListener("htmx:afterSwap", function(evt) {
-    const target = evt.detail.target;
-    if (target && (target.id === "lista-vagas" || target.id === "minhas-diarias")) {
-      atualizarKPIs();
-
-      // Aplicar animação de entrada apenas nos cards recém-adicionados
-      const newCards = target.querySelectorAll(".vaga-row--entering");
-      newCards.forEach(card => {
-        card.classList.add("animate-in", "fade-in", "slide-up");
-        setTimeout(() => {
-          card.classList.remove("animate-in", "fade-in", "slide-up");
-        }, 240);
-      });
-    }
-  });
-
-  document.body.addEventListener("vagaAceita", function() {
+  document.body.addEventListener("vagaAceita", function () {
     atualizarKPIs();
   });
 
-  document.body.addEventListener("vagaCancelada", function() {
+  document.body.addEventListener("vagaCancelada", function () {
     atualizarKPIs();
   });
 
@@ -490,43 +523,43 @@
 </script>
 
 <script>
-document.body.addEventListener("htmx:responseError", function(evt) {
-  let msg = "Não foi possível realizar esta ação.";
-  try {
-    const resp = JSON.parse(evt.detail.xhr.responseText);
-    if (resp.detail) msg = resp.detail;
-  } catch(e) {}
+  document.body.addEventListener("htmx:responseError", function (evt) {
+    let msg = "Não foi possível realizar esta ação.";
+    try {
+      const resp = JSON.parse(evt.detail.xhr.responseText);
+      if (resp.detail) msg = resp.detail;
+    } catch (e) {}
 
-  const errText = document.getElementById("texto-erro");
-  const errBox = document.getElementById("mensagem-erro");
-  if (errText && errBox) {
-    errText.textContent = msg;
-    errBox.classList.remove("hidden");
-    setTimeout(() => errBox.classList.add("hidden"), 7000);
-  }
-});
+    const errText = document.getElementById("texto-erro");
+    const errBox = document.getElementById("mensagem-erro");
+    if (errText && errBox) {
+      errText.textContent = msg;
+      errBox.classList.remove("hidden");
+      setTimeout(() => errBox.classList.add("hidden"), 7000);
+    }
+  });
 
-function checkIn(vagaId, profissionalId) {
-  if (!navigator.geolocation) {
-    alert("Geolocalização não disponível neste navegador.");
-    return;
+  function checkIn(vagaId, profissionalId) {
+    if (!navigator.geolocation) {
+      alert("Geolocalização não disponível neste navegador.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        htmx.ajax(
+          "POST",
+          "/profissionais/checkin",
+          {
+            values: { vaga_id: vagaId, profissional_id: profissionalId, latitude, longitude },
+            target: "#minhas-diarias",
+            swap: "innerHTML"
+          }
+        );
+      },
+      () => alert("Não foi possível obter sua localização.")
+    );
   }
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      const { latitude, longitude } = pos.coords;
-      htmx.ajax(
-        "POST",
-        "/profissionais/checkin",
-        {
-          values: { vaga_id: vagaId, profissional_id: profissionalId, latitude, longitude },
-          target: "#minhas-diarias",
-          swap: "innerHTML"
-        }
-      );
-    },
-    () => alert("Não foi possível obter sua localização.")
-  );
-}
 </script>
 {% endblock %}
 

@@ -16,7 +16,8 @@
 
 {% for diari in diarias %}
 {% set datas_pacote = diari.datas_vaga|from_json if diari.datas_vaga else [] %}
-<tr class="vaga-row--entering border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors animate-in fade-in slide-up"
+<tr id="vaga-row-{{ diari.id }}"
+     class="border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors"
      data-vaga-id="{{ diari.id }}"
      data-vaga-titulo="{{ diari.titulo }}"
      data-vaga-local="{{ diari.local }}"
