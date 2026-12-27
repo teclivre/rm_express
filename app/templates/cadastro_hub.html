@@ -179,14 +179,7 @@
         </div>
       </div>
 
-      <div class="flex flex-col sm:flex-row gap-3 justify-center">
-        <a href="#empresa-card" class="btn-rm-amber btn btn-lg touch-target flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 font-semibold">
-          <i data-lucide="building-2" class="w-4 h-4"></i> Acessar como Empresa
-        </a>
-        <a href="#profissional-card" class="btn-rm-amber-outline btn btn-lg touch-target flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 font-semibold border-amber-300">
-          <i data-lucide="user-check" class="w-4 h-4"></i> Acessar como Profissional
-        </a>
-      </div>
+
     </div>
 
     <!-- Elementos decorativos abstratos (sem impacto na acessibilidade) -->
@@ -211,13 +204,13 @@
       <p class="text-slate-500 text-sm">Acesso direto para login ou cadastro rápido.</p>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
 
       <!-- ====================================================================
            CARD EMPRESA
            ==================================================================== -->
-      <section id="empresa-card" class="card-hub p-0 bg-white rounded-2xl overflow-hidden flex flex-col animate-fade-in-up" style="animation-delay: 0.1s;">
-        <div class="p-8">
+      <section id="empresa-card" class="card-hub p-0 bg-white rounded-2xl overflow-hidden flex flex-col h-full animate-fade-in-up" style="animation-delay: 0.1s;">
+        <div class="p-8 flex flex-col h-full">
           <div class="flex items-center gap-3 mb-6">
             <div class="w-10 h-10 rounded-xl bg-brand-light text-brand-dark flex items-center justify-center">
               <i data-lucide="building-2" class="w-5 h-5"></i>
@@ -231,7 +224,7 @@
             Publique diárias, solicite cotações de pacote, acompanhe alocações e gerencie seu perfil corporativo em São José dos Campos e região.
           </p>
 
-          <div class="space-y-3">
+          <div class="space-y-3 mt-auto">
             <a href="/empresa/login" hx-get="/empresa/login" hx-target="#empresa-login-panel" hx-swap="innerHTML" class="btn-rm-amber btn w-full touch-target justify-center items-center gap-2 font-semibold text-sm px-6 py-3">
               <i data-lucide="log-in" class="w-4 h-4"></i> Acessar como Empresa
             </a>
@@ -248,8 +241,8 @@
       <!-- ====================================================================
            CARD PROFISSIONAL
            ==================================================================== -->
-      <section id="profissional-card" class="card-hub p-0 bg-white rounded-2xl overflow-hidden flex flex-col animate-fade-in-up" style="animation-delay: 0.2s;">
-        <div class="p-8">
+      <section id="profissional-card" class="card-hub p-0 bg-white rounded-2xl overflow-hidden flex flex-col h-full animate-fade-in-up" style="animation-delay: 0.2s;">
+        <div class="p-8 flex flex-col h-full">
           <div class="flex items-center gap-3 mb-6">
             <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-100">
               <i data-lucide="user-check" class="w-5 h-5"></i>
@@ -263,7 +256,7 @@
             Aceite oportunidades de trabalho, gerencie suas diárias aceitas, visualize pacotes atribuídos e faça check-in via GPS com validação de local.
           </p>
 
-          <div class="space-y-3">
+          <div class="space-y-3 mt-auto">
             <a href="/profissional/login" hx-get="/profissional/login" hx-target="#profissional-login-panel" hx-swap="innerHTML" class="btn-rm-amber btn w-full touch-target justify-center items-center gap-2 font-semibold text-sm px-6 py-3">
               <i data-lucide="log-in" class="w-4 h-4"></i> Acessar como Profissional
             </a>
