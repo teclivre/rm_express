@@ -4,15 +4,14 @@
   class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
   onclick="if (event.target === this) fecharModalEditar()"
 >
-  <div
-    class="relative z-50 bg-white rounded-[1.5rem] border border-slate-200/80 shadow-2xl w-full max-w-md p-6 opacity-100 pointer-events-auto animate-in fade-in zoom-in duration-200"
+  <div class="modal-box max-w-md p-6 opacity-100 pointer-events-auto animate-in fade-in zoom-in duration-200"
     onclick="event.stopPropagation()"
   >
     <div class="flex items-center justify-between mb-6">
       <h3 class="text-lg font-bold text-slate-900 tracking-tight">Editar Diária #{{ vaga.id }}</h3>
       <button
         type="button"
-        class="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-lg hover:bg-slate-100"
+        class="btn btn-ghost btn-circle btn-sm"
         onclick="fecharModalEditar()"
       >
         <i data-lucide="x" class="w-5 h-5"></i>
@@ -26,12 +25,14 @@
       hx-on::after-request="if (event.detail.successful && event.detail.requestConfig?.verb === 'post') fecharModalEditar();"
       class="space-y-4"
     >
-      <div>
-        <label class="block text-sm font-semibold text-slate-700 mb-1.5">Função</label>
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold text-slate-700">Função</span>
+        </label>
         <select
           name="titulo"
           id="select-funcao-editar"
-          class="input-modern"
+          class="select select-bordered"
           hx-post="/empresas/vagas/cotar"
           hx-include="[name='data_vaga'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
           hx-target="#cotacao-resultado"
@@ -51,14 +52,16 @@
       {% include "partials/endereco_autocomplete.html" %}
 
       <div class="grid grid-cols-2 gap-4">
-        <div>
-          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Data</label>
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text font-semibold text-slate-700">Data</span>
+          </label>
           <input
             type="date"
             name="data_vaga"
             id="input-data-editar"
             value="{{ vaga.data_vaga }}"
-            class="input-modern"
+            class="input input-bordered"
             hx-post="/empresas/vagas/cotar"
             hx-include="[name='titulo'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
             hx-target="#cotacao-resultado"
@@ -69,9 +72,11 @@
           />
         </div>
         <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Hora Entrada</label>
-            <input type="time" name="hora_entrada" value="{{ vaga.hora_entrada or '08:00' }}" class="input-modern"
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text font-semibold text-slate-700">Hora Entrada</span>
+            </label>
+            <input type="time" name="hora_entrada" value="{{ vaga.hora_entrada or '08:00' }}" class="input input-bordered"
               hx-post="/empresas/vagas/cotar"
               hx-include="[name='titulo'], [name='data_vaga'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
               hx-target="#cotacao-resultado"
@@ -81,9 +86,11 @@
               required
             />
           </div>
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Hora Saída</label>
-            <input type="time" name="hora_saida" value="{{ vaga.hora_saida or '17:00' }}" class="input-modern"
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text font-semibold text-slate-700">Hora Saída</span>
+            </label>
+            <input type="time" name="hora_saida" value="{{ vaga.hora_saida or '17:00' }}" class="input input-bordered"
               hx-post="/empresas/vagas/cotar"
               hx-include="[name='titulo'], [name='data_vaga'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
               hx-target="#cotacao-resultado"
@@ -97,22 +104,22 @@
       </div>
 
       <!-- Preview Dinâmico de Cotação (único card) -->
-      <div id="cotacao-resultado">
+      <div id="cotacao-resultado" class="card card-bordered bg-base-100 border border-base-300 p-4">
         <div class="p-3 rounded-xl bg-[#e6f0f5] border border-[#0B5780]/20 text-xs text-[#0B5780] font-semibold flex justify-between items-center">
           <span>Valor Atualizado da Diária</span>
           <span class="text-sm font-bold text-[#F39200]">R$ {{ "%.2f"|format(vaga.valor_final) }}</span>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-4 pt-2">
+      <div class="modal-action flex gap-3 pt-2">
         <button
           type="button"
-          class="btn-outline w-full"
+          class="btn btn-ghost btn-sm"
           onclick="fecharModalEditar()"
         >
           Cancelar
         </button>
-        <button type="submit" class="btn-primary w-full">
+        <button type="submit" class="btn btn-primary btn-sm">
           Salvar Alterações
         </button>
       </div>
@@ -138,7 +145,6 @@
   document.body.addEventListener("htmx:afterRequest", function (evt) {
     const alvo = evt.detail.elt?.getAttribute("hx-target");
     if (alvo && alvo.includes("cotacao-resultado")) {
-      // Ignora respostas de requisições antigas (fora de ordem)
       if (evt.detail.request.seq !== requisicaoPendenteEditar) {
         return;
       }

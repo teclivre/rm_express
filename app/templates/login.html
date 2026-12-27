@@ -8,6 +8,7 @@
   <title>Entrar - RM Express</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://unpkg.com/htmx.org@1.9.10"></script>
@@ -20,7 +21,7 @@
         extend: {
           fontFamily: { sans: ["Inter", "sans-serif"] },
           colors: {
-            brand: { DEFAULT: "#0B5780", dark: "#09476b" },
+            brand: { DEFAULT: "#0B5780", dark: "#09476b", light: "#e6f0f5" },
             accent: { DEFAULT: "#F39200", hover: "#d98200" },
           },
         },
@@ -30,27 +31,6 @@
 
   <style>
     body { font-family: "Inter", sans-serif; background: #F8FAFC; color: #0F172A; }
-    .premium-card { background: #ffffff; border: 1px solid rgba(226, 232, 240, 0.8); border-radius: 1rem; }
-    .input-modern {
-      width: 100%; padding: 0.625rem 1rem; border-radius: 1rem; border: 1px solid #e2e8f0;
-      background: #ffffff; outline: none; font-size: 0.875rem; transition: all 150ms ease;
-    }
-    .input-modern:focus { border-color: #0B5780; box-shadow: 0 0 0 3px rgba(11, 87, 128, 0.12); }
-    .btn-primary {
-      display: inline-flex; align-items: center; justify-content: center; width: 100%;
-      padding: 0.625rem 1.25rem; border-radius: 1rem; background: #0B5780; color: #ffffff;
-      font-size: 0.875rem; font-weight: 600; border: none; cursor: pointer; transition: all 200ms ease;
-    }
-    .btn-primary:hover { background: #09476b; }
-    .btn-success {
-      display: inline-flex; align-items: center; justify-content: center; width: 100%;
-      padding: 0.625rem 1.25rem; border-radius: 1rem; background: #F39200; color: #ffffff;
-      font-size: 0.875rem; font-weight: 700; border: none; cursor: pointer; transition: all 200ms ease;
-    }
-    .btn-success:hover { background: #d98200; }
-    .tab-btn { font-size: 0.875rem; font-weight: 600; cursor: pointer; background: transparent; border: none; }
-    .tab-active { color: #0B5780; border-bottom: 2px solid #0B5780; }
-    .tab-inactive { color: #64748b; border-bottom: 2px solid transparent; }
   </style>
 </head>
 <body class="antialiased">
@@ -105,7 +85,7 @@
 
     <!-- Coluna direita -->
     <div class="flex-1 bg-[#F8FAFC] flex items-center justify-center p-8">
-      <div class="premium-card w-full max-w-md p-8 lg:p-12 shadow-sm bg-white">
+      <div class="card card-bordered w-full max-w-md p-8 lg:p-12 shadow-sm bg-white">
         <div class="text-center mb-10">
           <img src="/static/img/logo-rm-express.png" alt="RM Express" class="h-12 w-auto mx-auto mb-4 object-contain" />
           <h2 class="text-2xl font-bold text-slate-900">Bem-vindo de volta</h2>
@@ -118,39 +98,43 @@
         </div>
 
         <form id="form-empresa" hx-post="/empresa/login" class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1.5">CNPJ ou E-mail</label>
-            <input type="text" name="login_id" class="input-modern" placeholder="00.000.000/0000-00" />
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text font-medium text-slate-700">CNPJ ou E-mail</span>
+            </label>
+            <input type="text" name="login_id" class="input input-bordered" placeholder="00.000.000/0000-00" />
           </div>
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1.5">Senha</label>
-            <div class="relative">
-              <input id="senha-empresa-d" type="password" name="senha" class="input-modern pr-11" placeholder="••••••••" />
-              <button type="button" data-toggle-password="senha-empresa-d" aria-label="Mostrar senha" aria-pressed="false" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-[#0B5780]">
-                <svg data-icon="show" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12s-3.75 6.75-9.75 6.75S2.25 12 2.25 12Z" /><circle cx="12" cy="12" r="3" /></svg>
-                <svg data-icon="hide" class="hidden h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18" /><path d="M10.58 10.58a2 2 0 0 0 2.84 2.84" /><path d="M9.88 5.09A10.94 10.94 0 0 1 12 5.25c6 0 9.75 6.75 9.75 6.75a18.5 18.5 0 0 1-3.17 4.21" /><path d="M6.61 6.61A18.36 18.36 0 0 0 2.25 12s3.75 6.75 9.75 6.75a10.6 10.6 0 0 0 4.24-.88" /></svg>
-              </button>
-            </div>
+          <div class="form-control relative">
+            <label class="label">
+              <span class="label-text font-medium text-slate-700">Senha</span>
+            </label>
+            <input id="senha-empresa-d" type="password" name="senha" class="input input-bordered pr-11" placeholder="••••••••" />
+            <button type="button" data-toggle-password="senha-empresa-d" aria-label="Mostrar senha" aria-pressed="false" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-[#0B5780]">
+              <svg data-icon="show" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12s-3.75 6.75-9.75 6.75S2.25 12 2.25 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+              <svg data-icon="hide" class="hidden h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18" /><path d="M10.58 10.58a2 2 0 0 0 2.84 2.84" /><path d="M9.88 5.09A10.94 10.94 0 0 1 12 5.25c6 0 9.75 6.75 9.75 6.75a18.5 18.5 0 0 1-3.17 4.21" /><path d="M6.61 6.61A18.36 18.36 0 0 0 2.25 12s3.75 6.75 9.75 6.75a10.6 10.6 0 0 0 4.24-.88" /></svg>
+            </button>
           </div>
-          <button type="submit" class="btn-primary w-full">Acessar Painel Empresa</button>
+          <button type="submit" class="btn btn-primary w-full">Acessar Painel Empresa</button>
         </form>
 
         <form id="form-profissional" hx-post="/profissional/login" class="space-y-4 hidden">
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1.5">CPF ou E-mail</label>
-            <input type="text" name="login_id" class="input-modern" placeholder="000.000.000-00" />
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text font-medium text-slate-700">CPF ou E-mail</span>
+            </label>
+            <input type="text" name="login_id" class="input input-bordered" placeholder="000.000.000-00" />
           </div>
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1.5">Senha</label>
-            <div class="relative">
-              <input id="senha-prof-d" type="password" name="senha" class="input-modern pr-11" placeholder="••••••••" />
-              <button type="button" data-toggle-password="senha-prof-d" aria-label="Mostrar senha" aria-pressed="false" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-[#F39200]">
-                <svg data-icon="show" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12s-3.75 6.75-9.75 6.75S2.25 12 2.25 12Z" /><circle cx="12" cy="12" r="3" /></svg>
-                <svg data-icon="hide" class="hidden h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18" /><path d="M10.58 10.58a2 2 0 0 0 2.84 2.84" /><path d="M9.88 5.09A10.94 10.94 0 0 1 12 5.25c6 0 9.75 6.75 9.75 6.75a18.5 18.5 0 0 1-3.17 4.21" /><path d="M6.61 6.61A18.36 18.36 0 0 0 2.25 12s3.75 6.75 9.75 6.75a10.6 10.6 0 0 0 4.24-.88" /></svg>
-              </button>
-            </div>
+          <div class="form-control relative">
+            <label class="label">
+              <span class="label-text font-medium text-slate-700">Senha</span>
+            </label>
+            <input id="senha-prof-d" type="password" name="senha" class="input input-bordered pr-11" placeholder="••••••••" />
+            <button type="button" data-toggle-password="senha-prof-d" aria-label="Mostrar senha" aria-pressed="false" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-[#F39200]">
+              <svg data-icon="show" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12s-3.75 6.75-9.75 6.75S2.25 12 2.25 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+              <svg data-icon="hide" class="hidden h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l18 18" /><path d="M10.58 10.58a2 2 0 0 0 2.84 2.84" /><path d="M9.88 5.09A10.94 10.94 0 0 1 12 5.25c6 0 9.75 6.75 9.75 6.75a18.5 18.5 0 0 1-3.17 4.21" /><path d="M6.61 6.61A18.36 18.36 0 0 0 2.25 12s3.75 6.75 9.75 6.75a10.6 10.6 0 0 0 4.24-.88" /></svg>
+            </button>
           </div>
-          <button type="submit" class="btn-success w-full">Acessar Meu App</button>
+          <button type="submit" class="btn btn-accent w-full">Acessar Meu App</button>
         </form>
 
         <div id="login-message" class="mt-6 text-sm min-h-[1.5rem]"></div>

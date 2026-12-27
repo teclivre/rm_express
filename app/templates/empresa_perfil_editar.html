@@ -1,47 +1,68 @@
-<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" id="modal-overlay">
-  <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-auto border border-slate-100">
-    <div class="p-6 border-b border-slate-100">
-      <h3 class="text-lg font-bold text-slate-900">Editar Dados da Empresa</h3>
-      <p class="text-xs text-slate-500 mt-1">Atualize os dados cadastrais da sua empresa.</p>
+<!-- Modal Editar Perfil da Empresa - Injetado via HTMX -->
+<div
+  id="modal-editar-perfil"
+  class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+  onclick="if (event.target === this) fecharModalEditarPerfil()"
+>
+  <div class="modal-box max-w-md p-6 opacity-100 pointer-events-auto animate-in fade-in zoom-in duration-200"
+    onclick="event.stopPropagation()"
+  >
+    <div class="flex items-center justify-between mb-6">
+      <h3 class="text-lg font-bold text-slate-900 tracking-tight">Editar Dados da Empresa</h3>
+      <button
+        type="button"
+        class="btn btn-ghost btn-circle btn-sm"
+        onclick="fecharModalEditarPerfil()"
+      >
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
     </div>
 
-    <form hx-post="/empresas/perfil/editar" hx-target="#modal-container" hx-swap="innerHTML" class="p-6 space-y-4">
-      <div>
-        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Razão Social *</label>
-        <input type="text" name="razao_social" id="razao_social" value="{{ empresa.razao_social }}" required class="input-modern">
+    <form hx-post="/empresas/perfil/editar" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-4">
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold text-slate-500 uppercase tracking-wider mb-1">Razão Social *</span>
+        </label>
+        <input type="text" name="razao_social" id="razao_social" value="{{ empresa.razao_social }}" required class="input input-bordered">
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1 flex items-center gap-2">
-          CNPJ *
+      <div class="form-control">
+        <label class="label flex items-center gap-2">
+          <span class="label-text font-semibold text-slate-500 uppercase tracking-wider mb-1">CNPJ *</span>
           <button type="button" id="btn_buscar_cnpj" class="text-xs text-[#0B5780] hover:text-[#09476b] flex items-center gap-1" title="Buscar dados pelo CNPJ">
             <i data-lucide="search" class="w-3 h-3"></i> Buscar
           </button>
         </label>
-        <input type="text" name="cnpj" id="cnpj" value="{{ empresa.cnpj }}" required class="input-modern" placeholder="00.000.000/0000-00">
+        <input type="text" name="cnpj" id="cnpj" value="{{ empresa.cnpj }}" required class="input input-bordered" placeholder="00.000.000/0000-00">
         <p id="cnpj_erro" class="text-xs text-red-600 mt-1 hidden"></p>
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nome Fantasia</label>
-        <input type="text" name="nome_fantasia" id="nome_fantasia" value="{{ empresa.nome_fantasia or '' }}" class="input-modern">
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold text-slate-500 uppercase tracking-wider mb-1">Nome Fantasia</span>
+        </label>
+        <input type="text" name="nome_fantasia" id="nome_fantasia" value="{{ empresa.nome_fantasia or '' }}" class="input input-bordered">
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Telefone</label>
-        <input type="tel" name="telefone" id="telefone" value="{{ empresa.telefone or '' }}" class="input-modern" placeholder="(11) 99999-9999">
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold text-slate-500 uppercase tracking-wider mb-1">Telefone</span>
+        </label>
+        <input type="tel" name="telefone" id="telefone" value="{{ empresa.telefone or '' }}" class="input input-bordered" placeholder="(11) 99999-9999">
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Endereço</label>
-        <textarea name="endereco" id="endereco" rows="3" class="input-modern">{{ empresa.endereco or '' }}</textarea>
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold text-slate-500 uppercase tracking-wider mb-1">Endereço</span>
+        </label>
+        <textarea name="endereco" id="endereco" rows="3" class="textarea textarea-bordered">{{ empresa.endereco or '' }}</textarea>
       </div>
 
-      <div class="flex items-center justify-between pt-4">
-        <button type="button" hx-get="/empresas/perfil" hx-target="#modal-container" hx-swap="innerHTML" class="btn-ghost text-sm">
+      <div class="modal-action flex gap-3 pt-4">
+        <button type="button" hx-get="/empresas/perfil" hx-target="#modal-container" hx-swap="innerHTML" class="btn btn-ghost btn-sm">
           Cancelar
         </button>
-        <button type="submit" class="btn-primary text-sm">
+        <button type="submit" class="btn btn-primary btn-sm">
           Salvar Alterações
         </button>
       </div>
@@ -108,7 +129,6 @@
 
       const data = await response.json();
 
-      // Preencher campos automaticamente
       if (data.razao_social || data.raz_social) {
         fields.razao_social.value = data.razao_social || data.raz_social || '';
       }
@@ -119,7 +139,6 @@
         fields.telefone.value = data.telefone || '';
       }
 
-      // Montar endereço completo
       const partesEndereco = [];
       if (data.logradouro) partesEndereco.push(data.logradouro);
       if (data.numero) partesEndereco.push(data.numero);
@@ -158,4 +177,13 @@
     this.value = formatarCnpj(this.value);
   });
 })();
+
+function fecharModalEditarPerfil() {
+  const modal = document.getElementById("modal-editar-perfil");
+  if (modal) modal.remove();
+  const container = document.getElementById("modal-container");
+  if (container) container.innerHTML = "";
+}
+
+lucide.createIcons();
 </script>

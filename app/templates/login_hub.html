@@ -7,6 +7,7 @@
   <title>Acesso aos Portais - RM Express</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png" />
@@ -27,19 +28,6 @@
 
   <style>
     body { font-family: "Inter", sans-serif; background: #F8FAFC; color: #0F172A; }
-    .portal-card {
-      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 1.25rem;
-      box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.08); transition: all 200ms ease;
-    }
-    .portal-card:hover {
-      box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1); transform: translateY(-3px);
-      border-color: #0B5780;
-    }
-    .btn-portal {
-      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
-      width: 100%; padding: 0.75rem 1.25rem; border-radius: 0.75rem; font-weight: 600;
-      font-size: 0.875rem; text-decoration: none; transition: all 150ms ease;
-    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased">
@@ -67,7 +55,7 @@
     <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
       
       <!-- Card Empresa -->
-      <div class="portal-card p-8 flex flex-col justify-between">
+      <div class="card card-bordered p-8 flex flex-col justify-between hover:shadow-md transition-shadow duration-200">
         <div>
           <div class="w-12 h-12 rounded-2xl bg-[#0B5780]/10 text-[#0B5780] flex items-center justify-center mb-6">
             <i data-lucide="building-2" class="w-6 h-6"></i>
@@ -77,13 +65,13 @@
             Para empresas contratantes publicarem diárias, acompanharem alocações e realizarem cotações.
           </p>
         </div>
-        <a href="/empresa/login" class="btn-portal bg-[#0B5780] text-white hover:bg-[#09476b]">
+        <a href="/empresa/login" class="btn btn-primary">
           Acessar como Empresa <i data-lucide="arrow-right" class="w-4 h-4"></i>
         </a>
       </div>
 
       <!-- Card Profissional -->
-      <div class="portal-card p-8 flex flex-col justify-between border-t-4 border-t-[#F39200]">
+      <div class="card card-bordered p-8 flex flex-col justify-between border-t-4 border-t-[#F39200] hover:shadow-md transition-shadow duration-200">
         <div>
           <div class="w-12 h-12 rounded-2xl bg-[#F39200]/10 text-[#F39200] flex items-center justify-center mb-6">
             <i data-lucide="user-check" class="w-6 h-6"></i>
@@ -93,13 +81,13 @@
             Para profissionais verificados aceitarem oportunidades de trabalho e realizarem check-in via GPS.
           </p>
         </div>
-        <a href="/profissional/login" class="btn-portal bg-[#F39200] text-white hover:bg-[#d98200]">
+        <a href="/profissional/login" class="btn btn-accent">
           Acessar Meu App <i data-lucide="arrow-right" class="w-4 h-4"></i>
         </a>
       </div>
 
       <!-- Card Admin / Gestão -->
-      <div class="portal-card p-8 flex flex-col justify-between">
+      <div class="card card-bordered p-8 flex flex-col justify-between">
         <div>
           <div class="w-12 h-12 rounded-2xl bg-slate-900/10 text-slate-900 flex items-center justify-center mb-6">
             <i data-lucide="shield-check" class="w-6 h-6"></i>
@@ -109,7 +97,7 @@
             Acesso exclusivo para colaboradores (Operacional, Comercial, Financeiro e Super Admin).
           </p>
         </div>
-        <a href="/admin/login" class="btn-portal bg-slate-900 text-white hover:bg-slate-800">
+        <a href="/admin/login" class="btn btn-base-content">
           Acessar Gestão <i data-lucide="lock" class="w-4 h-4"></i>
         </a>
       </div>

@@ -7,6 +7,7 @@
   <title>Cadastro Profissional - RM Express</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png" />
@@ -26,23 +27,6 @@
 
   <style>
     body { font-family: "Inter", sans-serif; background: #F8FAFC; color: #0F172A; }
-    .input-modern {
-      width: 100%; padding: 0.625rem 1rem; border-radius: 0.75rem; border: 1px solid #e2e8f0;
-      background: #ffffff; outline: none; font-size: 0.875rem; transition: all 150ms ease;
-    }
-    .input-modern:focus { border-color: #F39200; box-shadow: 0 0 0 3px rgba(243, 146, 0, 0.12); }
-    .btn-accent {
-      display: inline-flex; align-items: center; justify-content: center; width: 100%;
-      padding: 0.75rem 1.25rem; border-radius: 0.75rem; background: #F39200; color: #ffffff;
-      font-weight: 700; font-size: 0.875rem; border: none; cursor: pointer; transition: all 150ms ease;
-    }
-    .btn-accent:hover { background: #d98200; }
-    .btn-ghost {
-      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
-      padding: 0.75rem 1.25rem; border-radius: 0.75rem; border: 1px solid #e2e8f0;
-      background: #ffffff; color: #334155; font-size: 0.875rem; font-weight: 600; cursor: pointer;
-    }
-    .btn-ghost:hover { background: #f1f5f9; color: #0f172a; }
   </style>
 </head>
 <body class="min-h-screen flex items-center justify-center p-4 antialiased">
@@ -50,7 +34,7 @@
   <div class="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-8 shadow-sm border-t-4 border-t-[#F39200]">
     <div class="text-center mb-8">
       <img src="/static/img/logo-rm-express.png" alt="RM Express" class="h-12 w-auto mx-auto mb-4 object-contain" />
-      <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#fffbeb] text-[#F39200] uppercase tracking-wider mb-2">
+      <span class="badge badge-outline badge-xs px-3 py-1 text-xs font-bold uppercase tracking-wider mb-2">
         Cadastro Profissional
       </span>
       <h1 class="text-2xl font-bold text-slate-900">Cadastrar Profissional</h1>
@@ -58,40 +42,50 @@
     </div>
 
     {% if erro_msg %}
-    <div class="mb-6 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs text-center font-medium">
+    <div class="alert alert-error mb-6 p-3 text-xs text-center font-medium">
       {{ erro_msg }}
     </div>
     {% endif %}
 
     <form hx-post="/cadastro/profissional" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-4">
-      <div>
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">E-mail *</label>
-        <input type="email" name="email" class="input-modern" required placeholder="profissional@email.com" />
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold text-slate-700">E-mail *</span>
+        </label>
+        <input type="email" name="email" class="input input-bordered" required placeholder="profissional@email.com" />
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Senha *</label>
-        <input type="password" name="senha" class="input-modern" required placeholder="••••••••" minlength="6" />
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold text-slate-700">Senha *</span>
+        </label>
+        <input type="password" name="senha" class="input input-bordered" required placeholder="••••••••" minlength="6" />
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nome Completo *</label>
-        <input type="text" name="nome_completo" class="input-modern" required placeholder="João da Silva" />
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold text-slate-700">Nome Completo *</span>
+        </label>
+        <input type="text" name="nome_completo" class="input input-bordered" required placeholder="João da Silva" />
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">CPF *</label>
-        <input type="text" name="cpf" class="input-modern" required placeholder="000.000.000-00" />
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold text-slate-700">CPF *</span>
+        </label>
+        <input type="text" name="cpf" class="input input-bordered" required placeholder="000.000.000-00" />
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Telefone</label>
-        <input type="tel" name="telefone" class="input-modern" placeholder="(11) 99999-9999" />
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text font-semibold text-slate-700">Telefone</span>
+        </label>
+        <input type="tel" name="telefone" class="input input-bordered" placeholder="(11) 99999-9999" />
       </div>
 
       <div class="flex items-center justify-between pt-4">
-        <a href="/" class="btn-ghost text-sm">Voltar</a>
-        <button type="submit" class="btn-accent">Cadastrar Profissional</button>
+        <a href="/" class="btn btn-ghost text-sm">Voltar</a>
+        <button type="submit" class="btn btn-accent">Cadastrar Profissional</button>
       </div>
     </form>
 

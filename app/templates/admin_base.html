@@ -7,6 +7,7 @@
   <title>{% block title %}Painel Administrativo - RM Express{% endblock %}</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://unpkg.com/htmx.org@1.9.10"></script>
@@ -40,20 +41,14 @@
       color: #0F172A;
       -webkit-font-smoothing: antialiased;
     }
-    .premium-card {
-      background: #ffffff;
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-sm);
-    }
     .btn-primary {
-      display: inline-flex; items-center: center; justify-content: center; gap: 0.5rem;
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
       padding: 0.5rem 1rem; border-radius: 0.75rem; background: #0B5780; color: #ffffff;
       font-size: 0.875rem; font-weight: 600; border: none; cursor: pointer; transition: all 150ms ease;
     }
     .btn-primary:hover { background: #09476b; }
     .btn-accent {
-      display: inline-flex; items-center: center; justify-content: center; gap: 0.5rem;
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
       padding: 0.5rem 1rem; border-radius: 0.75rem; background: #F39200; color: #ffffff;
       font-size: 0.875rem; font-weight: 700; border: none; cursor: pointer; transition: all 150ms ease;
     }
@@ -158,6 +153,9 @@
 
   <script>
     lucide.createIcons();
+    document.addEventListener("htmx:afterRequest", (event) => {
+      lucide.createIcons(event.detail.elt);
+    });
   </script>
 </body>
 </html>
