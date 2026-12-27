@@ -61,6 +61,11 @@ async def redirect_exception_handler(request: Request, exc: RedirectException):
     return RedirectResponse(url=exc.url, status_code=status.HTTP_303_SEE_OTHER)
 
 
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
 @app.get("/")
 def home(request: Request):
     return templates.TemplateResponse(request=request, name="cadastro_hub.html", context={"request": request})

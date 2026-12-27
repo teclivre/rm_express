@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0B5780" />
-  <title>Login - Portal Corporativo RM Express</title>
+  <title>Login - Gestão Interna RM Express</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" />
@@ -36,10 +36,10 @@
     <div class="text-center mb-8">
       <img src="/static/img/logo-rm-express.png" alt="RM Express" class="h-12 w-auto mx-auto mb-4 object-contain" />
       <span class="badge badge-outline badge-xs px-3 py-1 text-xs font-bold bg-[#e6f0f5] text-[#0B5780] uppercase tracking-wider mb-2">
-        Portal Corporativo
+        Gestão Interna
       </span>
-      <h1 class="text-2xl font-bold text-slate-900">Acesso Empresa</h1>
-      <p class="text-slate-500 text-sm mt-1">Publique diárias e contrate profissionais sob demanda.</p>
+      <h1 class="text-2xl font-bold text-slate-900">Acesso à Gestão</h1>
+      <p class="text-slate-500 text-sm mt-1">Área exclusiva para colaboradores internos.</p>
     </div>
 
     {% if erro_msg %}
@@ -50,7 +50,7 @@
 
     {% if erro %}
     <div class="alert alert-warning mb-6 p-3 text-xs text-center font-medium">
-      Você precisa estar autenticado como Empresa para acessar o Portal Corporativo.
+      {{ erro }}
     </div>
     {% endif %}
 
@@ -60,19 +60,19 @@
     </div>
     {% endif %}
 
-    <form hx-post="/empresa/login" class="space-y-4">
+    <form method="POST" action="/admin/login" hx-post="/admin/login" class="space-y-4">
       <div class="form-control">
         <label class="label">
-          <span class="label-text font-semibold text-slate-700">CNPJ ou E-mail</span>
+          <span class="label-text font-semibold text-slate-700">E-mail</span>
         </label>
-        <input type="text" name="login_id" class="input input-bordered" required placeholder="00.000.000/0000-00 ou empresa@email.com" />
+        <input type="email" name="email" class="input input-bordered" required placeholder="admin@rmexpress.com.br" />
       </div>
       <div class="form-control relative">
         <label class="label">
           <span class="label-text font-semibold text-slate-700">Senha</span>
         </label>
         <input
-          id="senha-empresa"
+          id="senha-admin"
           type="password"
           name="senha"
           class="input input-bordered pr-11"
@@ -82,7 +82,7 @@
         />
         <button
           type="button"
-          data-toggle-password="senha-empresa"
+          data-toggle-password="senha-admin"
           aria-label="Mostrar senha"
           aria-pressed="false"
           class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-[#0B5780] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5780] rounded-r-xl"
@@ -99,7 +99,7 @@
           </svg>
         </button>
       </div>
-      <button type="submit" class="btn btn-primary">Acessar Painel da Empresa</button>
+      <button type="submit" class="btn !bg-[#F39200] hover:!bg-[#d98200] !text-white w-full">Acessar Painel da Gestão</button>
     </form>
 
     <div class="mt-8 text-center border-t border-slate-100 pt-4">
