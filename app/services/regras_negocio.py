@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from math import radians, sin, cos, sqrt, atan2
 from sqlalchemy.orm import Session
 
-from app.models import Empresa, Vaga
+from app.models import Empresa, RoleUsuario, Usuario, Vaga
 
 RAIO_MAXIMO_METROS = 200
 
@@ -28,6 +28,7 @@ def verificar_trava_habitualidade(
     profissional_id: int,
     empresa_id: int,
     data_vaga: date,
+    is_super_admin: bool = False,
 ) -> bool:
     """
     Impede que o mesmo profissional aceite mais de 2 vagas para o mesmo CNPJ
@@ -35,7 +36,13 @@ def verificar_trava_habitualidade(
 
     Retorna True se estiver dentro do limite.
     Levanta ValueError caso já tenha atingido o limite.
+
+    O super_admin é isento da trava (ambiente de teste/gestão).
     """
+    # Super_admin está isento da trava de habitualidade
+    if is_super_admin:
+        return True
+
     empresa = db.query(Empresa).filter(Empresa.id == empresa_id).first()
     if not empresa:
         raise ValueError("Empresa não encontrada.")
@@ -43,6 +50,7 @@ def verificar_trava_habitualidade(
     data_inicio = data_vaga - timedelta(days=7)
     data_fim = data_vaga + timedelta(days=7)
 
+    # Conta apenas vagas aceitas/concluídas (canceladas retornam para "aberta" e não entram)
     count = (
         db.query(Vaga)
         .filter(
@@ -57,8 +65,10 @@ def verificar_trava_habitualidade(
 
     if count >= 2:
         raise ValueError(
-            f"Trava de habitualidade: profissional já possui {count} vaga(s) aceita(s)/concluída(s) "
-            f"para este CNPJ nos últimos 7 dias. Limite máximo: 2."
+            f"Trava de habitualidade: este profissional já possui {count} "
+            f"vaga(s) aceita(s)/concluída(s) para este CNPJ nos últimos 7 dias "
+            f"(período de {data_inicio.strftime('%d/%m/%Y')} a "
+            f"{data_fim.strftime('%d/%m/%Y')}). Limite máximo: 2 vagas por CNPJ por semana."
         )
 
     return True

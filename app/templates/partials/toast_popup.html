@@ -33,6 +33,11 @@
     return div.innerHTML;
   }
 
+  // Chave de deduplicação: tipo + título + mensagem + ctaHref
+  function toastKey(opts) {
+    return (opts.type || 'info') + '|' + (opts.title || '') + '|' + (opts.message || '') + '|' + (opts.ctaHref || '');
+  }
+
   function showToast(opts = {}) {
     if (!container) return;
 
@@ -42,6 +47,32 @@
     const ctaText = escapeHtml(opts.ctaText || '');
     const ctaHref = opts.ctaHref || '';
     const duration = opts.duration !== undefined ? opts.duration : DEFAULT_DURATION;
+
+    // Deduplicação: se já existe um toast com mesma chave, atualiza em vez de duplicar
+    const key = toastKey(opts);
+    const existing = container.querySelector('[data-toast-key="' + escapeHtml(key) + '"]');
+    if (existing) {
+      // Atualiza duração e barra de progresso do existente
+      existing.dataset.toastDuration = String(duration);
+      const progress = existing.querySelector('.toast-progress');
+      if (progress) {
+        progress.style.transition = 'none';
+        progress.style.transform = 'scaleX(1)';
+        requestAnimationFrame(() => {
+          progress.style.transition = 'transform ' + duration + 'ms linear';
+          progress.style.transform = 'scaleX(0)';
+        });
+      }
+      // Reinicia timer se houver
+      if (existing._toastTimer) clearTimeout(existing._toastTimer);
+      if (duration > 0) {
+        existing._toastTimer = setTimeout(() => {
+          if (existing.isConnected) existing.remove();
+        }, duration);
+      }
+      return existing;
+    }
+
     const id = opts.id || generateId();
 
     // Substitui toast anterior com mesmo id (evita duplicidade)
@@ -64,6 +95,7 @@
     toast.className = 'toast toast-' + type;
     toast.setAttribute('role', 'alert');
     toast.setAttribute('aria-live', 'assertive');
+    toast.setAttribute('data-toast-key', key);
 
     let ctaHtml = '';
     if (ctaText && ctaHref) {
@@ -93,14 +125,13 @@
 
     // Auto-dismiss com barra de progresso
     const progress = toast.querySelector('.toast-progress');
-    let timer = null;
 
     if (duration > 0 && progress) {
       requestAnimationFrame(() => {
         progress.style.transition = 'transform ' + duration + 'ms linear';
         progress.style.transform = 'scaleX(0)';
       });
-      timer = setTimeout(() => {
+      toast._toastTimer = setTimeout(() => {
         if (toast.isConnected) toast.remove();
       }, duration);
     }
@@ -108,7 +139,7 @@
     // Pausa timer ao passar o mouse
     toast.addEventListener('mouseenter', function() {
       if (progress) progress.style.transition = 'none';
-      if (timer) clearTimeout(timer);
+      if (toast._toastTimer) clearTimeout(toast._toastTimer);
     });
 
     toast.addEventListener('mouseleave', function() {
@@ -117,7 +148,7 @@
         progress.style.transform = 'scaleX(0)';
       }
       if (duration > 0) {
-        timer = setTimeout(() => {
+        toast._toastTimer = setTimeout(() => {
           if (toast.isConnected) toast.remove();
         }, duration);
       }
@@ -127,13 +158,20 @@
     const closeBtn = toast.querySelector('.toast-close');
     if (closeBtn) {
       closeBtn.addEventListener('click', function() {
-        if (timer) clearTimeout(timer);
+        if (toast._toastTimer) clearTimeout(toast._toastTimer);
         toast.remove();
       });
     }
 
     return toast;
   }
+
+  // Limpar chave do toast quando removido do DOM
+  container.addEventListener('DOMNodeRemoved', function(event) {
+    if (event.target && event.target.dataset && event.target.dataset.toastKey) {
+      // chave liberada automaticamente ao remover o elemento
+    }
+  });
 
   // Expor globalmente para uso em outros scripts
   window.showToast = window.showToast || showToast;

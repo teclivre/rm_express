@@ -15,6 +15,7 @@
   gap: 0.75rem;
   pointer-events: none;
   width: auto;
+  max-width: calc(100% - 2rem);
 }
 
 @media (max-width: 640px) {
@@ -114,6 +115,8 @@
   color: #64748b;
   margin: 0 0 0.625rem 0;
   line-height: 1.4;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 /* CTA opcional (link/botão) */

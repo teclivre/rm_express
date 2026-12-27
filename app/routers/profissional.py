@@ -257,8 +257,9 @@ def aceitar_vaga(
             vagas_para_aceitar = vagas_lote
 
         # Verificar trava de habitualidade para cada data do lote
+        is_super = usuario.role == RoleUsuario.super_admin
         for v in vagas_para_aceitar:
-            verificar_trava_habitualidade(db, prof.id, v.empresa_id, v.data_vaga)
+            verificar_trava_habitualidade(db, prof.id, v.empresa_id, v.data_vaga, is_super_admin=is_super)
 
         agora = datetime.now(timezone.utc).replace(tzinfo=None)
         for v in vagas_para_aceitar:
@@ -271,6 +272,10 @@ def aceitar_vaga(
     except HTTPException as http_ex:
         db.rollback()
         raise http_ex
+    except ValueError as ve:
+        # Trava de negócio (ex.: habitualidade) — retorna mensagem limpa e legível
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
         db.rollback()
         logger.exception("Erro ao aceitar vaga")
