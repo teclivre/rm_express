@@ -123,6 +123,13 @@ def logout_admin():
 # ---------------------------------------------------------------------------
 @router.get("/empresa/login")
 def login_empresa_page(request: Request, erro: Optional[str] = None, deslogado: Optional[str] = None):
+    """Retorna página completa ou partial do formulário de login empresa."""
+    if request.headers.get("hx-request"):
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/login_empresa_form.html",
+            context={"request": request, "erro": erro, "deslogado": deslogado},
+        )
     return templates.TemplateResponse(
         request=request,
         name="login_empresa.html",
@@ -149,14 +156,31 @@ def login_empresa(
             usuario = empresa.usuario
 
     if not usuario or not verify_password(senha, usuario.senha_hash):
+        if request.headers.get("hx-request"):
+            return templates.TemplateResponse(
+                request=request,
+                name="partials/login_empresa_form.html",
+                context={"request": request, "erro_msg": "CNPJ/E-mail ou senha incorretos."},
+            )
         return templates.TemplateResponse(
             request=request,
             name="login_empresa.html",
             context={"request": request, "erro_msg": "CNPJ/E-mail ou senha incorretos."},
         )
 
-        # Permite acesso apenas para role empresa
+    # Permite acesso apenas para role empresa
     if usuario.role != RoleUsuario.empresa:
+        link_admin = f'<a href="/admin/login" class="btn btn-sm btn-outline mt-2">Ir para Gestão Interna</a>'
+        if request.headers.get("hx-request"):
+            return templates.TemplateResponse(
+                request=request,
+                name="partials/login_empresa_form.html",
+                context={
+                    "request": request,
+                    "erro_msg": f"Esta conta é de {usuario.role.value}. Acesse o portal correspondente.",
+                    "extra_html": link_admin,
+                },
+            )
         return templates.TemplateResponse(
             request=request,
             name="login_empresa.html",
@@ -188,6 +212,13 @@ def logout_empresa():
 # ---------------------------------------------------------------------------
 @router.get("/profissional/login")
 def login_profissional_page(request: Request, erro: Optional[str] = None, deslogado: Optional[str] = None):
+    """Retorna página completa ou partial do formulário de login profissional."""
+    if request.headers.get("hx-request"):
+        return templates.TemplateResponse(
+            request=request,
+            name="partials/login_profissional_form.html",
+            context={"request": request, "erro": erro, "deslogado": deslogado},
+        )
     return templates.TemplateResponse(
         request=request,
         name="login_profissional.html",
@@ -214,14 +245,31 @@ def login_profissional(
             usuario = prof.usuario
 
     if not usuario or not verify_password(senha, usuario.senha_hash):
+        if request.headers.get("hx-request"):
+            return templates.TemplateResponse(
+                request=request,
+                name="partials/login_profissional_form.html",
+                context={"request": request, "erro_msg": "CPF/E-mail ou senha incorretos."},
+            )
         return templates.TemplateResponse(
             request=request,
             name="login_profissional.html",
             context={"request": request, "erro_msg": "CPF/E-mail ou senha incorretos."},
         )
 
-        # Permite acesso apenas para role profissional
+    # Permite acesso apenas para role profissional
     if usuario.role != RoleUsuario.profissional:
+        link_admin = f'<a href="/admin/login" class="btn btn-sm btn-outline mt-2">Ir para Gestão Interna</a>'
+        if request.headers.get("hx-request"):
+            return templates.TemplateResponse(
+                request=request,
+                name="partials/login_profissional_form.html",
+                context={
+                    "request": request,
+                    "erro_msg": f"Esta conta é de {usuario.role.value}. Acesse o portal correspondente.",
+                    "extra_html": link_admin,
+                },
+            )
         return templates.TemplateResponse(
             request=request,
             name="login_profissional.html",
