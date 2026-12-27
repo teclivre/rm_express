@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,6 +8,7 @@
   <title>{% block title %}RM Express{% endblock %}</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://unpkg.com/htmx.org@1.9.10"></script>
@@ -84,6 +85,70 @@
       color: #64748b; font-size: 0.875rem; font-weight: 500; border: none; cursor: pointer;
     }
     .btn-ghost:hover { background: #f1f5f9; color: #0f172a; }
+
+    /* ============================================
+       ANIMAÇÕES CUSTOMIZADAS - HTMX TRANSITIONS
+       ============================================ */
+    /* Fade in para elementos novos */
+    .fade-in {
+      animation: fadeIn 0.4s ease-out forwards;
+    }
+
+    /* Slide up para elementos aparecendo */
+    .slide-up {
+      animation: slideUp 0.4s ease-out forwards;
+    }
+
+    /* Pulse sutil para chamar atenção */
+    .pulse-soft {
+      animation: pulseSoft 2s infinite;
+    }
+
+    /* Transição de página com HTMX */
+    .page-transition {
+      animation: pageFade 0.5s ease-out forwards;
+    }
+
+    /* HTMX swapping states */
+    .htmx-swapping {
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .htmx-settled {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    /* Indicador de carregamento HTMX */
+    .htmx-indicator {
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .htmx-request .htmx-indicator {
+      opacity: 1;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    @keyframes pageFade {
+      from { opacity: 0; transform: translateX(10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
   </style>
 </head>
 <body class="page-bg min-h-screen text-slate-900 antialiased">
@@ -122,6 +187,16 @@
     lucide.createIcons();
     document.addEventListener("htmx:afterRequest", (event) => {
       lucide.createIcons(event.detail.elt);
+    });
+
+    /* Adicionar classe page-transition ao main após requisições HTMX */
+    document.addEventListener("htmx:afterSwap", (event) => {
+      const main = document.querySelector("main");
+      if (main) {
+        main.classList.remove("page-transition");
+        void main.offsetWidth; // trigger reflow
+        main.classList.add("page-transition");
+      }
     });
   </script>
 </body>

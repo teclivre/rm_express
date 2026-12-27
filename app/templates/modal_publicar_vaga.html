@@ -4,16 +4,15 @@
   class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
   onclick="if (event.target === this) fecharModal()"
 >
-  <!-- Card do Modal: z-50, relativo, sem desfoque herdado -->
-  <div
-    class="relative z-50 bg-white rounded-[1.5rem] border border-slate-200/80 shadow-2xl w-full max-w-md p-6 opacity-100 pointer-events-auto animate-in fade-in zoom-in duration-200"
+  <!-- Card do Modal -->
+  <div class="modal-box max-w-md p-6 opacity-100 pointer-events-auto animate-in fade-in zoom-in duration-200"
     onclick="event.stopPropagation()"
   >
     <div class="flex items-center justify-between mb-6">
       <h3 class="text-lg font-bold text-slate-900 tracking-tight">Publicar Nova Diária (Tarifa Dinâmica)</h3>
       <button
         type="button"
-        class="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-lg hover:bg-slate-100"
+        class="btn btn-ghost btn-circle btn-sm"
         onclick="fecharModal()"
       >
         <i data-lucide="x" class="w-5 h-5"></i>
@@ -33,13 +32,15 @@
       <div id="erro-publicar" class="p-3 mb-4 bg-red-50 text-red-700 text-sm rounded-xl border border-red-100 hidden"></div>
 
       <div>
-        <label class="block text-sm font-semibold text-slate-700 mb-1.5">Função</label>
+        <label class="label">
+          <span class="label-text font-semibold text-slate-700">Função</span>
+        </label>
         <select
           name="titulo"
           id="select-funcao"
-          class="input-modern"
+          class="select select-bordered"
           hx-post="/empresas/vagas/cotar"
-          hx-include="[name='data_vaga'], [name='datas_vagas'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
+          hx-include="[name='datas_vagas'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
           hx-target="#cotacao-resultado"
           hx-swap="innerHTML"
           hx-trigger="change"
@@ -57,7 +58,12 @@
       {% include "partials/endereco_autocomplete.html" %}
 
       <div>
-        <label class="block text-sm font-semibold text-slate-700 mb-1.5">Data(s) da Diária</label>
+        <div class="flex justify-between items-center mb-2">
+          <label class="label">
+            <span class="label-text font-semibold text-slate-700">Data(s) da Diária</span>
+          </label>
+          <span class="badge badge-outline badge-xs">Múltiplas datas</span>
+        </div>
         <p class="text-xs text-slate-500 mb-2">Selecione uma ou mais datas para as diárias</p>
         <div
           id="datas-selecionadas"
@@ -74,7 +80,7 @@
             type="date"
             name="data_vaga"
             id="input-data"
-            class="input-modern"
+            class="input input-bordered input-sm"
             hx-post="/empresas/vagas/cotar"
             hx-include="[name='data_vaga'], [name='datas_vagas'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
             hx-target="#cotacao-resultado"
@@ -85,7 +91,7 @@
           <button
             type="button"
             onclick="adicionarData()"
-            class="absolute right-2 top-2 bg-[#F39200] text-white p-1.5 rounded-lg hover:bg-[#d98200] transition-colors"
+            class="btn btn-accent btn-circle btn-sm absolute right-2 top-2"
             title="Adicionar data selecionada"
           >
             <i data-lucide="plus" class="w-4 h-4"></i>
@@ -96,63 +102,65 @@
 
       <div class="grid grid-cols-2 gap-4">
         <div>
-          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Hora Entrada</label>
+          <label class="label">
+            <span class="label-text font-semibold text-slate-700">Hora Entrada</span>
+          </label>
           <input
             type="time"
             name="hora_entrada"
             id="input-hora-entrada"
             value="08:00"
-            class="input-modern"
+            class="input input-bordered input-sm"
             hx-post="/empresas/vagas/cotar"
-            hx-include="[name='data_vaga'], [name='datas_vagas'], [name='titulo'], [name='local'], [name='hora_saida']"
+            hx-include="[name='data_vaga'], [name='datas_vagas'], [name='local'], [name='hora_saida']"
             hx-target="#cotacao-resultado"
             hx-swap="innerHTML"
             hx-trigger="change delay:400ms"
             hx-sync="closest form:abort"
-            required
           />
         </div>
         <div>
-          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Hora Saída</label>
+          <label class="label">
+            <span class="label-text font-semibold text-slate-700">Hora Saída</span>
+          </label>
           <input
             type="time"
             name="hora_saida"
             id="input-hora-saida"
             value="17:00"
-            class="input-modern"
+            class="input input-bordered input-sm"
             hx-post="/empresas/vagas/cotar"
-            hx-include="[name='data_vaga'], [name='datas_vagas'], [name='titulo'], [name='local'], [name='hora_entrada']"
+            hx-include="[name='data_vaga'], [name='datas_vagas'], [name='local'], [name='hora_entrada']"
             hx-target="#cotacao-resultado"
             hx-swap="innerHTML"
             hx-trigger="change delay:400ms"
             hx-sync="closest form:abort"
-            required
           />
         </div>
       </div>
 
       <!-- Preview Dinâmico de Cotação (único card) -->
-      <div id="cotacao-resultado">
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+      <div id="cotacao-resultado" class="card card-bordered bg-base-100 border border-base-300 p-4">
+        <div class="text-xs text-slate-500 text-center">
           Selecione a função e a data para calcular a tarifa dinâmica em tempo real.
         </div>
       </div>
 
       <!-- Info de taxa de cancelamento do sistema de gestão -->
-      <div id="info-cancelamento" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
-        <i data-lucide="alert-circle" class="w-4 h-4 text-[#F39200] shrink-0"></i>
+      <div id="info-cancelamento" class="alert alert-info">
+        <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
         <span id="texto-cancelamento">Taxa de cancelamento: carregando...</span>
       </div>
 
-      <div class="grid grid-cols-2 gap-4 pt-2">
+      <div class="modal-action flex gap-3">
         <button
           type="button"
-          class="btn-outline w-full"
+          class="btn"
           onclick="fecharModal()"
         >
           Cancelar
         </button>
-        <button type="submit" class="btn-accent w-full">
+        <button type="submit" class="btn btn-accent">
           Publicar Diária(s)
         </button>
       </div>
