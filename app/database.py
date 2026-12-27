@@ -33,6 +33,7 @@ def migrar_schema_sqlite(engine):
         "total_horas": "FLOAT DEFAULT 8.0",
         "valor_hora_base": "FLOAT DEFAULT 18.75",
         "taxa_cancelamento": "FLOAT DEFAULT 0.0",
+        "lote_id": "VARCHAR(50)",
     }
 
     try:

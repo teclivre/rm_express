@@ -1,73 +1,94 @@
 {% for vaga in vagas %}
-{% set ref = vaga.aceito_em or vaga.criado_em %}
-{% set ref = ref.replace(tzinfo=None) if ref.tzinfo is not none else ref %}
-{% set diff_min = (agora - ref).total_seconds() / 60 if ref and agora else 0 %}
-{% set taxa_aplicavel = (vaga.valor_final * 0.15 | round(2)) if diff_min > 30 else 0 %}
-<tr id="vaga-{{ vaga.id }}" class="border-b border-slate-100 hover:bg-slate-50/50">
-  <td class="py-4 pl-2 font-medium text-slate-900">{{ vaga.titulo }}</td>
-  <td class="py-4 text-slate-600">{{ vaga.local }}</td>
-  <td class="py-4 text-slate-600">{{ vaga.data_vaga.strftime('%d/%m/%Y') }}</td>
-  <td class="py-4 font-bold text-[#0B5780]">R$ {{ "%.2f"|format(vaga.valor_final) }}</td>
-  <td class="py-4">
-    <span class="badge {% if vaga.status == 'aberta' %}badge-open{% elif vaga.status == 'aceita' %}badge-accepted{% else %}badge-finished{% endif %}">
-      <span class="dot"></span> {{ vaga.status }}
-    </span>
-  </td>
-  <td class="py-4 text-slate-600" style="min-width: 180px;">
-    {% if vaga.status == 'aceita' and vaga.profissional %}
-      <div class="font-medium text-slate-900" title="{{ vaga.profissional.nome_completo }}">{{ vaga.profissional.nome_completo }}</div>
-      <span class="badge {% if vaga.profissional.status_aprovacao == 'verificado' %}badge-verified{% elif vaga.profissional.status_aprovacao == 'pendente_docs' %}badge-pending{% else %}badge-suspended{% endif %} text-xs ml-1">
-        {% if vaga.profissional.status_aprovacao == 'verificado' %}Verificado
-        {% elif vaga.profissional.status_aprovacao == 'pendente_docs' %}Pendente
-        {% else %}Suspenso
-        {% endif %}
+  {% set ref = vaga.aceito_em or vaga.criado_em %}
+  {% set ref = ref.replace(tzinfo=None) if ref.tzinfo is not none else ref %}
+  {% set diff_min = (agora - ref).total_seconds() / 60 if ref and agora else 0 %}
+  {% set taxa_aplicavel = (vaga.valor_final * 0.15 | round(2)) if diff_min > 60 else 0 %}
+
+  <tr id="vaga-{{ vaga.id }}" class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors duration-200">
+    <td class="py-4 pl-2 font-medium text-slate-900">
+      {{ vaga.titulo }}
+      {% if vaga.lote_id %}
+        <div class="text-xs text-[#0B5780] mt-1 flex items-center gap-1 animate-pulse">
+          <i data-lucide="package" class="w-3 h-3"></i>
+          Pacote de diárias
+        </div>
+      {% endif %}
+    </td>
+    <td class="py-4 text-slate-600">{{ vaga.local }}</td>
+    <td class="py-4 text-slate-600">{{ vaga.data_vaga.strftime('%d/%m/%Y') }}</td>
+    <td class="py-4 font-bold text-[#0B5780]">R$ {{ "%.2f"|format(vaga.valor_final) }}</td>
+    <td class="py-4">
+      <span class="badge {% if vaga.status == 'aberta' %}badge-open{% elif vaga.status == 'aceita' %}badge-accepted{% else %}badge-finished{% endif %} animate-in fade-in zoom-in duration-200">
+        <span class="dot"></span> {{ vaga.status }}
       </span>
-      <div class="text-xs text-slate-500 mt-0.5">CPF: {{ vaga.profissional.cpf[:3] }}.{{ vaga.profissional.cpf[3:6] }}.{{ vaga.profissional.cpf[6:9] }}-{{ vaga.profissional.cpf[9:] }}</div>
-      <div class="text-xs text-slate-400 mt-0.5">📞 {{ vaga.profissional.telefone or 'Não informado' }}</div>
-      <div class="text-xs text-slate-400 mt-0.5">⭐ {{ "%.1f"|format(vaga.profissional.nota_media) }}</div>
-      <div class="text-[10px] text-slate-400 mt-1 italic">Endereço e verificações de segurança em breve</div>
-    {% elif vaga.status == 'aceita' %}
-      Profissional não identificado
-    {% endif %}
-  </td>
-  <td class="py-4 text-right pr-2">
-    {% if vaga.status == 'aberta' and not vaga.profissional_id %}
-    <div class="flex items-center justify-end gap-2">
+    </td>
+    <td class="py-4 text-slate-600" style="min-width: 180px;">
+      {% if vaga.status == 'aceita' and vaga.profissional %}
+        <div class="font-medium text-slate-900" title="{{ vaga.profissional.nome_completo }}">{{ vaga.profissional.nome_completo }}</div>
+        <span class="badge {% if vaga.profissional.status_aprovacao == 'verificado' %}badge-verified{% elif vaga.profissional.status_aprovacao == 'pendente_docs' %}badge-pending{% else %}badge-suspended{% endif %} text-xs ml-1">
+          {% if vaga.profissional.status_aprovacao == 'verificado' %}Verificado
+          {% elif vaga.profissional.status_aprovacao == 'pendente_docs' %}Pendente
+          {% else %}Suspenso
+          {% endif %}
+        </span>
+        <div class="text-xs text-slate-500 mt-0.5">CPF: {{ vaga.profissional.cpf[:3] }}.{{ vaga.profissional.cpf[3:6] }}.{{ vaga.profissional.cpf[6:9] }}-{{ vaga.profissional.cpf[9:] }}</div>
+        <div class="text-xs text-slate-400 mt-0.5">📞 {{ vaga.profissional.telefone or 'Não informado' }}</div>
+        <div class="text-xs text-slate-400 mt-0.5">⭐ {{ "%.1f"|format(vaga.profissional.nota_media) }}</div>
+      {% elif vaga.status == 'aceita' %}
+        Profissional não identificado
+      {% endif %}
+    </td>
+    <td class="py-4 text-right pr-2">
+      {% if vaga.status == 'aberta' and not vaga.profissional_id %}
+      <div class="flex items-center justify-end gap-2">
+        <button
+          hx-get="/empresas/vagas/{{ vaga.id }}/editar"
+          hx-target="#modal-container"
+          hx-swap="innerHTML"
+          class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-[#e6f0f5] hover:text-[#0B5780] transition-colors"
+        >
+          Editar
+        </button>
+        <button
+          hx-post="/empresas/vagas/{{ vaga.id }}/excluir"
+          hx-confirm="Tem certeza que deseja cancelar esta diária?"
+          hx-target="#tabela-vagas"
+          hx-swap="innerHTML"
+          class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+        >
+          Excluir
+        </button>
+      </div>
+      {% elif vaga.status == 'aceita' %}
       <button
-        hx-get="/empresas/vagas/{{ vaga.id }}/editar"
-        hx-target="#modal-container"
-        hx-swap="innerHTML"
-        class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-[#e6f0f5] hover:text-[#0B5780] transition-colors"
-      >
-        Editar
-      </button>
-      <button
-        hx-post="/empresas/vagas/{{ vaga.id }}/excluir"
-        hx-confirm="Tem certeza que deseja cancelar esta diária?"
+        hx-post="/empresas/vagas/{{ vaga.id }}/cancelar"
+        hx-confirm="Cancelar diária aceita #{{ vaga.id }}? {% if diff_min <= 60 %}Dentro da carência de 60 min - sem taxa.{% else %}Taxa aplicável: R$ {{ '%.2f'|format(taxa_aplicavel) }} (15% sobre o valor final).{% endif %} Confirmar?"
         hx-target="#tabela-vagas"
         hx-swap="innerHTML"
-        class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+        class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors"
       >
-        Excluir
+        Cancelar
       </button>
-    </div>
-    {% elif vaga.status == 'aceita' %}
-    <button
-      hx-post="/empresas/vagas/{{ vaga.id }}/cancelar"
-      hx-confirm="Cancelar diária aceita #{{ vaga.id }}? {% if diff_min <= 30 %}Dentro da carência de 30 min - sem taxa.{% else %}Taxa aplicável: R$ {{ '%.2f'|format(taxa_aplicavel) }} (15% sobre o valor final).{% endif %} Confirmar?"
-      hx-target="#tabela-vagas"
-      hx-swap="innerHTML"
-      class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors"
-    >
-      Cancelar
-    </button>
-    {% elif vaga.status == 'cancelada' %}
-    <span class="text-xs text-red-600 font-medium">Cancelada</span>
-    {% elif vaga.status == 'finalizada' %}
-    <span class="text-xs text-emerald-600 font-medium">Concluída</span>
-    {% else %}
-    <span class="text-xs text-slate-400 font-medium">Alocada</span>
-    {% endif %}
-  </td>
+      {% elif vaga.status == 'cancelada' %}
+      <span class="text-xs text-red-600 font-medium">Cancelada</span>
+      {% elif vaga.status == 'finalizada' %}
+      <span class="text-xs text-emerald-600 font-medium">Concluída</span>
+      {% else %}
+      <span class="text-xs text-slate-400 font-medium">Alocada</span>
+      {% endif %}
+    </td>
+  </tr>
+{% else %}
+<tr>
+  <td colspan="7" class="py-8 text-center text-slate-400 text-sm">Nenhuma vaga encontrada.</td>
 </tr>
 {% endfor %}
+
+{% if vagas %}
+<tr class="bg-slate-50 font-bold border-t-2 border-[#0B5780] animate-in fade-in duration-200">
+  <td class="py-4 pl-2" colspan="3">Total das diárias</td>
+  <td class="py-4 text-[#0B5780]">R$ {{ "%.2f"|format(vagas | sum(attribute='valor_final')) }}</td>
+  <td class="py-4"></td>
+  <td class="py-4 text-right">{{ vagas | length }} diária{{ 's' if vagas | length > 1 else '' }}</td>
+</tr>
+{% endif %}

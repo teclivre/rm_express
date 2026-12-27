@@ -34,6 +34,12 @@
     <span id="texto-erro" class="font-medium"></span>
   </div>
 
+  <!-- Aviso de política de cancelamento -->
+  <div class="mb-8 p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-center gap-3 shadow-sm">
+    <i data-lucide="clock" class="w-5 h-5 text-[#0B5780] shrink-0"></i>
+    <span class="font-medium">Política de cancelamento: cancelamentos em até 60 minutos após a aceitação são gratuitos. Após 60 minutos, será cobrada taxa de cancelamento conforme cadastrado no sistema de gestão.</span>
+  </div>
+
   <!-- Vagas Disponíveis -->
   <h2 class="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
     <i data-lucide="briefcase" class="w-5 h-5 text-[#0B5780]"></i>
@@ -44,7 +50,8 @@
        hx-get="/profissionais/vagas-partial"
        hx-trigger="load, every 5s, vagaAceita from:body"
        hx-swap="innerHTML"
-       hx-on::after-request="if(event.detail.xhr.status == 401 || event.detail.xhr.status == 403) { this.removeAttribute('hx-trigger'); }">
+       hx-on::after-request="if(event.detail.xhr.status == 401 || event.detail.xhr.status == 403) { this.removeAttribute('hx-trigger'); }"
+       hx-on::after-request="verificarNovasVagas(event)">
     <div class="text-center py-12">
         <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-[#F39200] mx-auto"></div>
         <p class="text-xs text-slate-400 mt-2">Buscando oportunidades em tempo real...</p>
@@ -69,6 +76,194 @@
 
 </div>
 
+<!-- Popup de notificação de nova vaga -->
+<div id="popup-nova-vaga" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+  <div class="bg-white rounded-[1.5rem] border border-slate-200/80 shadow-2xl w-full max-w-md p-6 animate-in fade-in zoom-in duration-200">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-bold text-slate-900">Nova Vaga Disponível!</h3>
+      <button
+        type="button"
+        class="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-lg hover:bg-slate-100"
+        onclick="fecharPopupNovaVaga()"
+      >
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <p class="text-xs font-semibold text-slate-500 uppercase">Função</p>
+        <p id="popup-vaga-titulo" class="text-base font-bold text-slate-900"></p>
+      </div>
+      <div>
+        <p class="text-xs font-semibold text-slate-500 uppercase">Local</p>
+        <p id="popup-vaga-local" class="text-base text-slate-700"></p>
+      </div>
+      <div class="flex items-center gap-3">
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase">Data</p>
+          <p id="popup-vaga-data" class="text-base text-slate-700"></p>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase">Valor</p>
+          <p id="popup-vaga-valor" class="text-base font-bold text-[#0B5780]"></p>
+        </div>
+      </div>
+    </div>
+    <div class="mt-6 flex gap-3">
+      <button type="button" class="flex-1 btn-accent" onclick="aceitarPopupVaga()">
+        Aceitar Vaga
+      </button>
+      <button type="button" class="flex-1 btn-outline" onclick="fecharPopupNovaVaga()">
+        Dismiss
+      </button>
+    </div>
+    <p id="popup-vaga-erro" class="mt-3 text-xs text-red-600 hidden"></p>
+  </div>
+</div>
+
+<script>
+  // Rastrear vagas já vistas para notificação de novas vagas
+  let vagasVistas = new Set();
+
+  function verificarNovasVagas(evt) {
+    try {
+      const resposta = evt.detail.xhr.responseText;
+      // Extrair IDs das vagas do HTML retornado
+      const idsNoHtml = [];
+      const regex = /vagas\/(\d+)\/aceitar/g;
+      let match;
+      while ((match = regex.exec(resposta)) !== null) {
+        idsNoHtml.push(parseInt(match[1]));
+      }
+
+      if (idsNoHtml.length === 0) return;
+
+      // Detectar vagas novas (não vistas antes)
+      const novasVagas = idsNoHtml.filter(id => !vagasVistas.has(id));
+
+      // Marcar todas como vistas
+      idsNoHtml.forEach(id => vagasVistas.add(id));
+
+      // Se há vagas novas, mostrar popup da primeira (ou enfileirar)
+      if (novasVagas.length > 0) {
+        const vagaId = novasVagas[0];
+        // Extrair dados da vaga do HTML
+        const vagaData = extrairDadosVaga(resposta, vagaId);
+        if (vagaData) {
+          mostrarPopupNovaVaga(vagaId, vagaData);
+        }
+      }
+    } catch (e) {
+      console.warn("Erro ao verificar novas vagas:", e);
+    }
+  }
+
+  function extrairDadosVaga(html, vagaId) {
+    try {
+      // Procurar o card da vaga pelo ID
+      const start = html.indexOf(`vagas/${vagaId}/aceitar`);
+      if (start === -1) return null;
+
+      // Procurar o título (h3 antes do botão aceitar)
+      const trecho = html.substring(Math.max(0, start - 500), start + 200);
+
+      const tituloMatch = trecho.match(/<h3[^>]*class="font-bold text-slate-900"[^>]*>([^<]+)<\/h3>/);
+      const valorMatch = trecho.match(/R\$ ([\d.,]+)/);
+
+      // Extrair data e local dos atributos do card
+      // O card tem a vaga.id como dados, vamos buscar pelo padrão
+      return {
+        titulo: tituloMatch ? tituloMatch[1].trim() : "Nova Vaga",
+        valor: valorMatch ? `R$ ${valorMatch[1]}` : "",
+        local: "",
+        data: "",
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function mostrarPopupNovaVaga(vagaId, dados) {
+    const popup = document.getElementById("popup-nova-vaga");
+    if (!popup) return;
+
+    document.getElementById("popup-vaga-titulo").textContent = dados.titulo || "Nova Vaga";
+    document.getElementById("popup-vaga-local").textContent = dados.local || "";
+    document.getElementById("popup-vaga-data").textContent = dados.data || "";
+    document.getElementById("popup-vaga-valor").textContent = dados.valor || "";
+
+    // Armazenar ID da vaga atual para aceitação
+    popup.dataset.vagaId = vagaId;
+    popup.classList.remove("hidden");
+
+    // Tocar som de notificação (opcional)
+    try {
+      const audio = new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg");
+      audio.play().catch(() => {});
+    } catch {}
+  }
+
+  function fecharPopupNovaVaga() {
+    const popup = document.getElementById("popup-nova-vaga");
+    if (popup) {
+      popup.classList.add("hidden");
+      delete popup.dataset.vagaId;
+      document.getElementById("popup-vaga-erro").classList.add("hidden");
+    }
+  }
+
+  async function aceitarPopupVaga() {
+    const popup = document.getElementById("popup-nova-vaga");
+    const vagaId = popup ? popup.dataset.vagaId : null;
+    if (!vagaId) return;
+
+    const btnAceitar = popup.querySelector('button[onclick="aceitarPopupVaga()"]');
+    const btnDismiss = popup.querySelector('button[onclick="fecharPopupNovaVaga()"]');
+    const erroDiv = document.getElementById("popup-vaga-erro");
+
+    if (btnAceitar) btnAceitar.disabled = true;
+    if (btnDismiss) btnDismiss.disabled = true;
+
+    try {
+      const resposta = await fetch(`/profissionais/vagas/${vagaId}/aceitar`, {
+        method: "POST",
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+
+      if (resposta.ok) {
+        fecharPopupNovaVaga();
+        // Disparar evento para atualizar listas (empresa dashboard)
+        document.body.dispatchEvent(new CustomEvent("vagaAceita"));
+        // Recarregar listas via HTMX
+        htmx.ajax("GET", "/profissionais/vagas-partial", { target: "#lista-vagas", swap: "innerHTML" });
+        htmx.ajax("GET", "/profissionais/diarias-partial", { target: "#minhas-diarias", swap: "innerHTML" });
+      } else {
+        const erroTexto = erroDiv;
+        if (erroTexto) {
+          erroTexto.classList.remove("hidden");
+          erroTexto.textContent = "Não foi possível aceitar a vaga. Ela pode já ter sido aceita por outro profissional.";
+        }
+        if (btnAceitar) btnAceitar.disabled = false;
+        if (btnDismiss) btnDismiss.disabled = false;
+      }
+    } catch (e) {
+      if (erroDiv) {
+        erroDiv.classList.remove("hidden");
+        erroDiv.textContent = "Erro ao aceitar vaga.";
+      }
+      if (btnAceitar) btnAceitar.disabled = false;
+      if (btnDismiss) btnDismiss.disabled = false;
+    }
+  }
+
+  // Fechar popup com tecla Escape
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      fecharPopupNovaVaga();
+    }
+  });
+</script>
+
 <script>
 document.body.addEventListener("htmx:responseError", function(evt) {
   let msg = "Não foi possível realizar esta ação.";
@@ -76,7 +271,7 @@ document.body.addEventListener("htmx:responseError", function(evt) {
     const resp = JSON.parse(evt.detail.xhr.responseText);
     if (resp.detail) msg = resp.detail;
   } catch(e) {}
-  
+
   const errText = document.getElementById("texto-erro");
   const errBox = document.getElementById("mensagem-erro");
   if (errText && errBox) {

@@ -83,7 +83,8 @@ def aceitar_vaga(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_profissional_required),
 ):
-    """Aceita uma vaga aberta."""
+    """Aceita uma vaga aberta. Se a vaga pertencer a um lote (múltiplas datas),
+    aceita todas as vagas do lote como um único pacote."""
     prof = _obter_profissional(db, usuario)
     if not prof:
         prof = db.query(Profissional).first()
@@ -97,14 +98,27 @@ def aceitar_vaga(
         vaga = db.query(Vaga).filter(Vaga.id == vaga_id).with_for_update().first()
         if not vaga: raise HTTPException(status_code=404, detail="Vaga não encontrada.")
         if vaga.status != "aberta": raise HTTPException(status_code=400, detail="Esta vaga já foi aceita.")
-            
-        verificar_trava_habitualidade(db, prof.id, vaga.empresa_id, vaga.data_vaga)
 
-        vaga.status = "aceita"
-        vaga.profissional_id = prof.id
-        vaga.aceito_em = datetime.now(timezone.utc).replace(tzinfo=None)
-        vaga.taxa_cancelamento = 0.0
-            
+        # Se a vaga pertence a um lote, aceitar todas as vagas do lote como pacote
+        vagas_para_aceitar = [vaga]
+        if vaga.lote_id:
+            vagas_lote = db.query(Vaga).filter(
+                Vaga.lote_id == vaga.lote_id,
+                Vaga.status == "aberta"
+            ).with_for_update().all()
+            vagas_para_aceitar = vagas_lote
+
+        # Verificar trava de habitualidade para cada data do lote
+        for v in vagas_para_aceitar:
+            verificar_trava_habitualidade(db, prof.id, v.empresa_id, v.data_vaga)
+
+        agora = datetime.now(timezone.utc).replace(tzinfo=None)
+        for v in vagas_para_aceitar:
+            v.status = "aceita"
+            v.profissional_id = prof.id
+            v.aceito_em = agora
+            v.taxa_cancelamento = 0.0
+
         db.commit()
     except HTTPException as http_ex:
         db.rollback()
@@ -114,7 +128,7 @@ def aceitar_vaga(
         logger.exception("Erro ao aceitar vaga")
         raise HTTPException(status_code=400, detail=f"Erro ao aceitar: {str(e)}")
 
-    registrar_auditoria(db, usuario.id, "ACEITAR_VAGA", "Vaga", vaga.id, f"Vaga #{vaga.id} aceita")
+    registrar_auditoria(db, usuario.id, "ACEITAR_VAGA", "Vaga", vaga.id, f"Vaga #{vaga.id} aceita (lote: {vaga.lote_id or 'única'})")
 
     return templates.TemplateResponse(
         request=request,
@@ -153,7 +167,7 @@ def cancelar_diaria(
             aceito_em = aceito_em.astimezone(timezone.utc).replace(tzinfo=None)
 
         diferenca = agora_utc - (aceito_em or agora_utc)
-        taxa = round(vaga.valor_final * 0.10, 2) if diferenca > timedelta(minutes=30) else 0.0
+        taxa = round(vaga.valor_final * 0.10, 2) if diferenca > timedelta(minutes=60) else 0.0
 
         vaga.taxa_cancelamento = taxa
         vaga.status = "aberta"

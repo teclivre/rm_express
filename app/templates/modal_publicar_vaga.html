@@ -39,7 +39,7 @@
           id="select-funcao"
           class="input-modern"
           hx-post="/empresas/vagas/cotar"
-          hx-include="[name='data_vaga'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
+          hx-include="[name='data_vaga'], [name='datas_vagas'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
           hx-target="#cotacao-resultado"
           hx-swap="innerHTML"
           hx-trigger="change"
@@ -57,20 +57,41 @@
       {% include "partials/endereco_autocomplete.html" %}
 
       <div>
-        <label class="block text-sm font-semibold text-slate-700 mb-1.5">Data da Diária</label>
+        <label class="block text-sm font-semibold text-slate-700 mb-1.5">Data(s) da Diária</label>
+        <p class="text-xs text-slate-500 mb-2">Selecione uma ou mais datas para as diárias</p>
+        <div
+          id="datas-selecionadas"
+          class="flex flex-wrap gap-2 mb-3"
+        ></div>
         <input
-          type="date"
-          name="data_vaga"
-          id="input-data"
-          class="input-modern"
-          hx-post="/empresas/vagas/cotar"
-          hx-include="[name='titulo'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
-          hx-target="#cotacao-resultado"
-          hx-swap="innerHTML"
-          hx-trigger="change"
-          hx-sync="closest form:abort"
-          required
+          type="hidden"
+          name="datas_vagas"
+          id="input-datas-vagas"
+          value=""
         />
+        <div class="relative">
+          <input
+            type="date"
+            name="data_vaga"
+            id="input-data"
+            class="input-modern"
+            hx-post="/empresas/vagas/cotar"
+            hx-include="[name='data_vaga'], [name='datas_vagas'], [name='local'], [name='hora_entrada'], [name='hora_saida']"
+            hx-target="#cotacao-resultado"
+            hx-swap="innerHTML"
+            hx-trigger="change"
+            hx-sync="closest form:abort"
+          />
+          <button
+            type="button"
+            onclick="adicionarData()"
+            class="absolute right-2 top-2 bg-[#F39200] text-white p-1.5 rounded-lg hover:bg-[#d98200] transition-colors"
+            title="Adicionar data selecionada"
+          >
+            <i data-lucide="plus" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">Datas: <span id="contador-datas">0</span> selecionada(s)</p>
       </div>
 
       <div class="grid grid-cols-2 gap-4">
@@ -83,7 +104,7 @@
             value="08:00"
             class="input-modern"
             hx-post="/empresas/vagas/cotar"
-            hx-include="[name='titulo'], [name='local'], [name='data_vaga'], [name='hora_saida']"
+            hx-include="[name='data_vaga'], [name='datas_vagas'], [name='titulo'], [name='local'], [name='hora_saida']"
             hx-target="#cotacao-resultado"
             hx-swap="innerHTML"
             hx-trigger="change delay:400ms"
@@ -100,7 +121,7 @@
             value="17:00"
             class="input-modern"
             hx-post="/empresas/vagas/cotar"
-            hx-include="[name='titulo'], [name='local'], [name='data_vaga'], [name='hora_entrada']"
+            hx-include="[name='data_vaga'], [name='datas_vagas'], [name='titulo'], [name='local'], [name='hora_entrada']"
             hx-target="#cotacao-resultado"
             hx-swap="innerHTML"
             hx-trigger="change delay:400ms"
@@ -117,6 +138,12 @@
         </div>
       </div>
 
+      <!-- Info de taxa de cancelamento do sistema de gestão -->
+      <div id="info-cancelamento" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+        <i data-lucide="alert-circle" class="w-4 h-4 text-[#F39200] shrink-0"></i>
+        <span id="texto-cancelamento">Taxa de cancelamento: carregando...</span>
+      </div>
+
       <div class="grid grid-cols-2 gap-4 pt-2">
         <button
           type="button"
@@ -126,7 +153,7 @@
           Cancelar
         </button>
         <button type="submit" class="btn-accent w-full">
-          Publicar Diária
+          Publicar Diária(s)
         </button>
       </div>
     </form>
@@ -134,6 +161,56 @@
 </div>
 
 <script>
+  // Estado das datas selecionadas
+  let datasSelecionadas = [];
+
+  function adicionarData() {
+    const input = document.getElementById("input-data");
+    if (!input || !input.value) return;
+
+    const novaData = input.value;
+    if (datasSelecionadas.includes(novaData)) {
+      alert("Esta data já foi adicionada.");
+      return;
+    }
+
+    datasSelecionadas.push(novaData);
+    datasSelecionadas.sort();
+    atualizarListaDatas();
+    input.value = "";
+  }
+
+  function removerData(data) {
+    datasSelecionadas = datasSelecionadas.filter(d => d !== data);
+    atualizarListaDatas();
+  }
+
+  function atualizarListaDatas() {
+    const container = document.getElementById("datas-selecionadas");
+    const hiddenInput = document.getElementById("input-datas-vagas");
+    const contador = document.getElementById("contador-datas");
+
+    if (!container) return;
+
+    container.innerHTML = "";
+    datasSelecionadas.forEach((data, index) => {
+      const tag = document.createElement("div");
+      tag.className = "flex items-center gap-2 px-3 py-1.5 bg-[#e6f0f5] text-[#0B5780] rounded-full text-xs font-medium border border-[#0B5780]/30";
+      tag.innerHTML = `
+        <span>${data}</span>
+        <button type="button" onclick="removerData('${data}')" class="text-[#0B5780] hover:text-[#09476b] p-0.5">
+          <i data-lucide="x" class="w-3 h-3"></i>
+        </button>
+      `;
+      container.appendChild(tag);
+    });
+
+    if (hiddenInput) hiddenInput.value = datasSelecionadas.join(",");
+    if (contador) contador.textContent = datasSelecionadas.length;
+
+    lucide.createIcons(container);
+  }
+
   // Controle de requisições HTMX fora de ordem para o modal de publicar
   let requisicaoPendente = null;
   let sequenciaRequisicao = 0;
@@ -144,7 +221,6 @@
       sequenciaRequisicao++;
       const minhaSeq = sequenciaRequisicao;
       requisicaoPendente = minhaSeq;
-      // Marca esta requisição para poder ignorar se uma nova for iniciada
       evt.detail.request.seq = minhaSeq;
     }
   });
@@ -152,7 +228,6 @@
   document.body.addEventListener("htmx:afterRequest", function (evt) {
     const alvo = evt.detail.elt?.getAttribute("hx-target");
     if (alvo && alvo.includes("cotacao-resultado")) {
-      // Ignora respostas de requisições antigas (fora de ordem)
       if (evt.detail.request.seq !== requisicaoPendente) {
         return;
       }
@@ -161,7 +236,6 @@
   });
 
   // Trata erros 400 do POST /empresas/vagas: exibe a mensagem no modal
-  // e impede que o HTML/JSON de erro substitua o conteúdo de #tabela-vagas
   document.body.addEventListener("htmx:beforeSwap", function (evt) {
     const target = evt.detail.elt?.getAttribute("hx-target");
     if (target === "#tabela-vagas" && !evt.detail.successful) {
@@ -196,5 +270,22 @@
     }
   });
 
+  // Carregar taxa de cancelamento do sistema de gestão
+  async function carregarTaxaCancelamento() {
+    try {
+      const resp = await fetch("/empresas/config/taxa-cancelamento");
+      if (resp.ok) {
+        const data = await resp.json();
+        const texto = document.getElementById("texto-cancelamento");
+        if (texto && data.taxa_percentual !== undefined) {
+          texto.textContent = `Taxa de cancelamento (sistema de gestão): ${data.taxa_percentual}%`;
+        }
+      }
+    } catch (e) {
+      console.warn("Não foi possível carregar taxa de cancelamento:", e);
+    }
+  }
+
+  carregarTaxaCancelamento();
   lucide.createIcons();
 </script>
