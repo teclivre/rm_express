@@ -667,6 +667,33 @@ html body.dark .form-cadastro-card {
 }
 
 /* ============================================
+   ANIMAÇÃO DE ENTRADA - apenas linhas/cards recém-adicionados
+   ============================================ */
+.vaga-card--entering,
+.vaga-row--entering {
+  animation: vagaEntrar 220ms ease-out forwards;
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+@keyframes vagaEntrar {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Respeitar prefers-reduced-motion: desativa animações de entrada */
+@media (prefers-reduced-motion: reduce) {
+  .vaga-card--entering,
+  .vaga-row--entering {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ============================================
    ANIMAÇÃO DE ENTRADA - apenas cards recém-adicionados
    ============================================ */
 .vaga-card--entering {

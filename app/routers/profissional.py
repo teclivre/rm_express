@@ -176,6 +176,7 @@ def listar_minhas_diarias_partial(
     request: Request,
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
+    filtro: str = "aceitas",
 ):
     """Retorna fragmento HTML com as diárias aceitas pelo profissional logado (suporte a ETag)."""
     prof = _obter_profissional(db, usuario)
@@ -183,7 +184,7 @@ def listar_minhas_diarias_partial(
         html = templates.TemplateResponse(
             request=request,
             name="partials/diarias_aceitas.html",
-            context={"request": request, "diarias": [], "usuario": usuario}
+            context={"request": request, "diarias": [], "usuario": usuario, "filtro_atual": filtro}
         ).body
         etag = hashlib.md5(html).hexdigest()
         if_none_match = request.headers.get("if-none-match")
@@ -191,7 +192,22 @@ def listar_minhas_diarias_partial(
             return Response(status_code=304, headers={"ETag": f'"{etag}"'})
         return Response(content=html, media_type="text/html", headers={"ETag": f'"{etag}"'})
 
-    diarias = db.query(Vaga).filter(Vaga.profissional_id == prof.id, Vaga.status.in_(["aceita", "finalizada"])).order_by(Vaga.aceito_em.desc()).all()
+    # Mapeia filtro para status no banco
+    if filtro == "aceitas":
+        status_filtro = ["aceita"]
+    elif filtro == "concluidas":
+        status_filtro = ["finalizada"]
+    elif filtro == "canceladas":
+        status_filtro = ["cancelada"]
+    else:
+        status_filtro = ["aceita", "finalizada", "cancelada"]
+
+    diarias = (
+        db.query(Vaga)
+        .filter(Vaga.profissional_id == prof.id, Vaga.status.in_(status_filtro))
+        .order_by(Vaga.aceito_em.desc())
+        .all()
+    )
     diarias = _enriquecer_vagas_pacote(diarias)
 
     # Validar integridade dos JSONs
@@ -203,7 +219,7 @@ def listar_minhas_diarias_partial(
     html = templates.TemplateResponse(
         request=request,
         name="partials/diarias_aceitas.html",
-        context={"request": request, "diarias": diarias, "usuario": usuario, "profissional": prof, "erros_json": erros_json}
+        context={"request": request, "diarias": diarias, "usuario": usuario, "profissional": prof, "erros_json": erros_json, "filtro_atual": filtro}
     ).body
 
     etag = hashlib.md5(html).hexdigest()

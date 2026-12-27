@@ -2,87 +2,78 @@
 {% set datas_pacote = vaga.datas_vaga|from_json if vaga.datas_vaga else [] %}
 {% set valor_por_dia = vaga.valor_por_diaria|from_json if vaga.valor_por_diaria else {} %}
 {% if erros_json and loop.first %}
-<div class="bg-red-50 border border-red-200 text-red-800 text-sm p-4 mb-4 rounded-xl animate-in fade-in duration-200">
-  <div class="flex items-center gap-2 mb-1">
-    <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-    <strong>Dados corrompidos detectados:</strong>
-  </div>
-  <ul class="text-xs mt-1 pl-4 space-y-0.5">
-    {% for erro in erros_json %}
-      <li>{{ erro }}</li>
-    {% endfor %}
-  </ul>
-</div>
+<tr class="bg-red-50 border border-red-200 text-red-800 text-sm p-4 rounded-xl animate-in fade-in duration-200">
+  <td colspan="6" class="p-4">
+    <div class="flex items-center gap-2 mb-1">
+      <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+      <strong>Dados corrompidos detectados:</strong>
+    </div>
+    <ul class="text-xs mt-1 pl-4 space-y-0.5">
+      {% for erro in erros_json %}
+        <li>{{ erro }}</li>
+      {% endfor %}
+    </ul>
+  </td>
+</tr>
 {% endif %}
-<div class="vaga-card--entering card card-bordered bg-base-100 border border-base-300 shadow-sm p-4 flex items-center justify-between animate-in fade-in slide-up"
+<tr class="vaga-row--entering border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors animate-in fade-in slide-up"
      data-vaga-id="{{ vaga.id }}"
      data-vaga-titulo="{{ vaga.titulo }}"
      data-vaga-local="{{ vaga.local }}"
      data-vaga-datas="{{ datas_pacote | join(' | ') if datas_pacote else (vaga.data_vaga.strftime('%d/%m/%Y') if vaga.data_vaga else '') }}"
-     data-vaga-valor-total="{{ "%.2f"|format(vaga.valor_final) if vaga.valor_final else 0 }}"
-     data-vaga-valor-media="{{ "%.2f"|format(vaga.valor_diaria) if vaga.valor_diaria else 0 }}"
+     data-vaga-valor-total="{{ '%.2f'|format(vaga.valor_final) if vaga.valor_final else 0 }}"
+     data-vaga-valor-media="{{ '%.2f'|format(vaga.valor_diaria) if vaga.valor_diaria else 0 }}"
      data-vaga-quantidade="{{ vaga.quantidade_diarias if vaga.quantidade_diarias else 1 }}">
-    <div>
-        <h3 class="font-bold text-slate-900">{{ vaga.titulo }}</h3>
-        <p class="text-xs text-slate-500">{{ vaga.local }}</p>
-        <div class="text-sm font-semibold text-[#0B5780] mt-1">
-          {% if datas_pacote %}
-            {% set primeiro_br = datas_pacote[0][8:10] ~ '/' ~ datas_pacote[0][5:7] %}
-            {% set ultimo_br = datas_pacote[-1][8:10] ~ '/' ~ datas_pacote[-1][5:7] %}
-            <div class="text-xs font-medium text-slate-700">{{ primeiro_br }} a {{ ultimo_br }}</div>
-            <div class="text-xs text-slate-500 mt-0.5">{{ datas_pacote | length }} dia{{ 's' if datas_pacote | length > 1 else '' }}</div>
-            {% for d_iso in datas_pacote %}
-              <span class="block text-xs text-slate-500">{{ d_iso[8:10] ~ '/' ~ d_iso[5:7] ~ '/' ~ d_iso[0:4] }}{% if not loop.last %} · {% endif %}</span>
-            {% endfor %}
-            {% if vaga.quantidade_diarias and vaga.quantidade_diarias > 1 %}
-              <span class="text-xs text-slate-500 mt-0.5">{{ vaga.quantidade_diarias }} dias{{ ' – preço por dia' if vaga.valores_diferentes else '' }}</span>
-            {% endif %}
-          {% else %}
-            {{ vaga.data_vaga.strftime('%d/%m/%Y') }}
-          {% endif %}
-        </div>
-        <div class="mt-1">
-          {% if datas_pacote and vaga.quantidade_diarias and vaga.quantidade_diarias > 1 %}
-            <!-- Detalhamento por data com valor individual -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 mb-1">
-              {% for d_iso in datas_pacote %}
-                {% set _dia_br = d_iso[8:10] ~ '/' ~ d_iso[5:7] ~ '/' ~ d_iso[0:4] %}
-                {% set _valor_dia = valor_por_dia[d_iso] if d_iso in valor_por_dia else vaga.valor_diaria %}
-                <div class="data-valor-item bg-white/50 border border-[#0B5780]/20 rounded p-1.5">
-                  <div class="flex justify-between items-center mb-0.5">
-                    <span class="text-[10px] text-slate-600">{{ _dia_br }}</span>
-                    <span class="text-xs font-bold text-[#F39200]">R$ {{ "%.2f"|format(_valor_dia) }}</span>
-                  </div>
-                </div>
-              {% endfor %}
-            </div>
-            <div class="flex justify-between items-center text-xs">
-              <span class="text-slate-500">Média por diária:</span>
-              <span class="text-slate-700 font-medium">R$ {{ "%.2f"|format(vaga.valor_diaria) }}</span>
-            </div>
-            <div class="flex justify-between items-center text-xs font-bold text-[#F39200] mt-0.5">
-              <span>Total do pacote:</span>
-              <span>R$ {{ "%.2f"|format(vaga.valor_final) }}</span>
-            </div>
-            {% if vaga.valores_diferentes %}
-            <div class="text-[10px] text-orange-600 bg-orange-50/50 border border-orange-100 rounded px-2 py-1 mt-1.5 flex items-center gap-1.5">
-              <i data-lucide="alert-circle" class="w-3 h-3"></i>
-              <span>Cada dia pode ter preço diferente (feriado/dia especial)</span>
-            </div>
-            {% endif %}
-          {% else %}
-            <div class="data-valor-item mt-1">
-              <span class="text-xs font-bold text-[#F39200]">R$ {{ "%.2f"|format(vaga.valor_diaria) }} por diária</span>
-            </div>
-          {% endif %}
-        </div>
-        {% if vaga.lote_id or (vaga.quantidade_diarias and vaga.quantidade_diarias > 1) %}
-        <p class="text-xs text-[#0B5780] mt-1 flex items-center gap-1 animate-pulse">
-          <i data-lucide="package" class="w-3 h-3"></i>
-          Pacote de diárias
-        </p>
-        {% endif %}
+  <!-- FUNÇÃO -->
+  <td class="px-4 py-3">
+    <div class="text-sm font-bold text-slate-900">{{ vaga.titulo }}</div>
+    <div class="text-xs text-slate-500 mt-0.5">{{ vaga.local }}</div>
+  </td>
+  <!-- LOCAL / BAIRRO -->
+  <td class="px-4 py-3 text-sm text-slate-700 hidden md:table-cell">
+    {{ vaga.local }}
+  </td>
+  <!-- DATA -->
+  <td class="px-4 py-3 text-sm">
+    <div class="text-slate-700 font-medium whitespace-nowrap">
+      {% if datas_pacote %}
+        {% for d_iso in datas_pacote %}
+          {{ d_iso[8:10] ~ '/' ~ d_iso[5:7] ~ '/' ~ d_iso[0:4] }}{% if not loop.last %} · {% endif %}
+        {% endfor %}
+      {% else %}
+        {{ vaga.data_vaga.strftime('%d/%m/%Y') }}
+      {% endif %}
     </div>
+    {% if datas_pacote and datas_pacote | length > 1 %}
+    <div class="text-[10px] text-slate-400 mt-0.5">{{ datas_pacote | length }} dias</div>
+    {% endif %}
+  </td>
+  <!-- VALOR -->
+  <td class="px-4 py-3 text-sm text-right">
+    {% if datas_pacote and vaga.quantidade_diarias and vaga.quantidade_diarias > 1 %}
+    <div class="text-[#F39200] font-bold">{{ '%.2f'|format(vaga.valor_final) }}</div>
+    <div class="text-[10px] text-slate-500">total pacote</div>
+    {% else %}
+    <div class="text-[#0B5780] font-bold">R$ {{ '%.2f'|format(vaga.valor_diaria) }}</div>
+    <div class="text-[10px] text-slate-500">por diária</div>
+    {% endif %}
+  </td>
+  <!-- DETALHES / PACOTE -->
+  <td class="px-4 py-3 text-sm hidden md:table-cell">
+    {% if datas_pacote and datas_pacote | length > 1 %}
+    <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#e6f0f5] text-[#0B5780] text-[10px] font-semibold border border-[#0B5780]/20">
+      <i data-lucide="package" class="w-3 h-3"></i> Pacote {{ datas_pacote | length }} dias
+    </span>
+    {% elif vaga.lote_id %}
+    <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#e6f0f5] text-[#0B5780] text-[10px] font-semibold border border-[#0B5780]/20">
+      <i data-lucide="package" class="w-3 h-3"></i> Pacote
+    </span>
+    {% else %}
+    <span class="text-[10px] text-slate-400">Única</span>
+    {% endif %}
+  </td>
+  <!-- AÇÃO -->
+  <td class="px-4 py-3 text-right">
     <button
       hx-post="/profissionais/vagas/{{ vaga.id }}/aceitar"
       hx-target="#lista-vagas"
@@ -90,9 +81,15 @@
       class="btn btn-accent btn-xs px-4 py-2{% if prof_pendente %} btn-disabled opacity-50 pointer-events-none{% endif %}"
       {% if prof_pendente %}disabled title="Cadastro pendente: aguarde a aprovação para aceitar vagas."{% endif %}
     >
-      Aceitar Pacote
+      {% if datas_pacote and datas_pacote | length > 1 %}Aceitar Pacote{% else %}Aceitar{% endif %}
     </button>
-</div>
+  </td>
+</tr>
 {% else %}
-<div class="text-center py-8 text-slate-400 text-sm">Nenhuma vaga disponível no momento.</div>
+<tr>
+  <td colspan="6" class="px-4 py-12 text-center text-slate-400 text-sm">
+    <i data-lucide="briefcase" class="w-6 h-6 mx-auto mb-2 opacity-50"></i>
+    <p>Nenhuma vaga disponível no momento.</p>
+  </td>
+</tr>
 {% endfor %}
