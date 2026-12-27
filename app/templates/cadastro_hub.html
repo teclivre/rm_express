@@ -4,12 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0B5780" />
-  <title>Cadastre-se - RM Express</title>
+  <title>RM Express - Diárias e Pacotes de Serviços sob Demanda</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
   <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png" />
 
   <script>
@@ -19,7 +20,21 @@
           fontFamily: { sans: ["Inter", "sans-serif"] },
           colors: {
             brand: { DEFAULT: "#0B5780", dark: "#09476b", light: "#e6f0f5" },
-            accent: { DEFAULT: "#F39200", hover: "#d98200" },
+            amber: { DEFAULT: "#F39200", hover: "#d98200" },
+          },
+          animation: {
+            'fade-in-up': 'fadeInUp 0.6s ease-out forwards',
+            'fade-in': 'fadeIn 0.5s ease-out forwards',
+          },
+          keyframes: {
+            fadeInUp: {
+              '0%': { opacity: '0', transform: 'translateY(24px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            fadeIn: {
+              '0%': { opacity: '0' },
+              '100%': { opacity: '1' },
+            },
           },
         },
       },
@@ -28,74 +43,294 @@
 
   <style>
     body { font-family: "Inter", sans-serif; background: #F8FAFC; color: #0F172A; }
+
+    /* CTA âmbar principal */
+    .btn-rm-amber {
+      background: #F39200;
+      color: #ffffff;
+      transition: background 0.2s ease, transform 0.1s ease;
+    }
+    .btn-rm-amber:hover {
+      background: #d98200;
+      color: #ffffff;
+    }
+    .btn-rm-amber:active { transform: scale(0.97); }
+
+    /* CTA âmbar outline */
+    .btn-rm-amber-outline {
+      border: 2px solid #F39200;
+      color: #F39200;
+      background: transparent;
+      transition: all 0.2s ease;
+    }
+    .btn-rm-amber-outline:hover {
+      background: #F39200;
+      color: #ffffff;
+    }
+
+    /* Cards com hover lift e borda âmbar sutil */
+    .card-hub {
+      transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+      border: 1px solid #e2e8f0;
+    }
+    .card-hub:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      border-color: #F39200;
+    }
+
+    /* Respeita preferência de redução de movimento */
+    @media (prefers-reduced-motion: reduce) {
+      .card-hub:hover,
+      .animate-fade-in-up,
+      .animate-fade-in {
+        animation: none !important;
+        transition: none !important;
+        transform: none !important;
+      }
+    }
+
+    /* Área de toque mínima mobile */
+    .touch-target {
+      min-height: 48px;
+      min-width: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Utilitário para esconder scroll horizontal */
+    .no-overflow-x { overflow-x: hidden; }
+
+    /* Gradiente sutil para seção institucional */
+    .bg-hero-gradient {
+      background: linear-gradient(135deg, #0B5780 0%, #09476b 100%);
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col justify-between antialiased">
+<body class="min-h-screen flex flex-col justify-between antialiased no-overflow-x">
 
-  <!-- Top bar -->
-  <header class="py-6 px-8 border-b border-slate-200 bg-white/80 backdrop-blur-md">
-    <div class="max-w-6xl mx-auto flex items-center justify-between">
-      <div class="flex items-center gap-3 cursor-pointer" onclick="window.location.href='/'">
-        <img src="/static/img/logo-rm-express.png" alt="RM Express" class="h-10 w-auto object-contain" />
+  <!-- ========================================================================
+       HEADER COMPACTO
+       ======================================================================== -->
+  <header class="py-5 px-6 border-b border-slate-200 bg-white/80 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-4">
+      <!-- Marca -->
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="window.location.href='/'">
+        <img src="/static/img/logo-rm-express.png" alt="RM Express" class="h-9 w-auto object-contain" />
         <span class="font-bold text-xl tracking-tight text-slate-900">RM Express</span>
       </div>
-      <a href="/login" class="text-xs font-semibold text-[#0B5780] hover:text-[#09476b]">
-        Já tem conta? Entrar <i data-lucide="arrow-right" class="w-3 h-3 ml-1"></i>
-      </a>
+
+      <!-- Badge regional -->
+      <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold rounded-full">
+        <i data-lucide="map-pin" class="w-3 h-3"></i>
+        São José dos Campos - SP
+      </span>
+
+      <!-- Ações rápidas à direita -->
+      <div class="flex items-center gap-2">
+        <a href="/admin/login" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-brand-dark hover:underline transition-colors">
+          Gestão Interna <i data-lucide="lock" class="w-3 h-3"></i>
+        </a>
+      </div>
     </div>
   </header>
 
-  <!-- Content Hub -->
-  <main class="flex-1 max-w-6xl mx-auto w-full px-4 py-12 flex flex-col justify-center">
-    <div class="text-center mb-12">
-      <h1 class="text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">Cadastre-se</h1>
-      <p class="text-slate-500 mt-2 text-base">Escolha o tipo de cadastro para começar a usar o RM Express.</p>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-      
-      <!-- Card Empresa -->
-      <div class="card card-bordered p-8 flex flex-col justify-between hover:shadow-md transition-shadow duration-200">
-        <div>
-          <div class="w-12 h-12 rounded-2xl bg-[#0B5780]/10 text-[#0B5780] flex items-center justify-center mb-6">
-            <i data-lucide="building-2" class="w-6 h-6"></i>
-          </div>
-          <h2 class="text-xl font-bold text-slate-900 mb-2">Cadastro Empresa</h2>
-          <p class="text-slate-500 text-sm leading-relaxed mb-6">
-            Para empresas contratantes publicarem diárias, acompanharem alocações e gerenciarem seu perfil corporativo.
-          </p>
-        </div>
-        <a href="/cadastro/empresa" class="btn btn-primary">
-          Cadastrar Empresa <i data-lucide="arrow-right" class="w-4 h-4"></i>
-        </a>
+  <!-- ========================================================================
+       SEÇÃO INSTITUCIONAL (HERO)
+       ======================================================================== -->
+  <section class="bg-hero-gradient text-white py-16 px-6 overflow-hidden relative">
+    <div class="max-w-6xl mx-auto relative z-10 animate-fade-in-up">
+      <div class="flex items-center gap-2 mb-4">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur text-amber-200 text-xs font-semibold rounded-full border border-white/30">
+          <i data-lucide="zap" class="w-3 h-3"></i>
+          Cotação Dinâmica
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur text-amber-200 text-xs font-semibold rounded-full border border-white/30">
+          <i data-lucide="gps" class="w-3 h-3"></i>
+          Check-in via GPS
+        </span>
       </div>
 
-      <!-- Card Profissional -->
-      <div class="card card-bordered p-8 flex flex-col justify-between border-t-4 border-t-[#F39200] hover:shadow-md transition-shadow duration-200">
-        <div>
-          <div class="w-12 h-12 rounded-2xl bg-[#F39200]/10 text-[#F39200] flex items-center justify-center mb-6">
-            <i data-lucide="user-check" class="w-6 h-6"></i>
-          </div>
-          <h2 class="text-xl font-bold text-slate-900 mb-2">Cadastro Profissional</h2>
-          <p class="text-slate-500 text-sm leading-relaxed mb-6">
-            Para profissionais verificados aceitarem oportunidades de trabalho e gerenciarem seu perfil profissional.
-          </p>
+      <h1 class="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight mb-6 leading-tight">
+        Diárias e Pacotes de Serviços<br>
+        Operacionais sob Demanda
+      </h1>
+
+      <p class="text-lg md:text-xl text-slate-200 mb-8 max-w-2xl leading-relaxed">
+        O RM Express conecta <strong>empresas contratantes</strong> a
+        <strong>profissionais verificados</strong> para execução de
+        <strong>diárias e pacotes de serviços operacionais</strong>:
+        limpeza, conservação, portaria/recepção, jardinagem e manutenção.
+      </p>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
+        <div class="bg-white/10 backdrop-blur px-4 py-3 rounded-xl border border-white/20">
+          <div class="text-amber-400 text-xs font-bold uppercase tracking-wider mb-1">Região</div>
+          <div class="text-sm font-medium">São José dos Campos e região</div>
         </div>
-        <a href="/cadastro/profissional" class="btn btn-accent">
-          Cadastrar Profissional <i data-lucide="arrow-right" class="w-4 h-4"></i>
-        </a>
+        <div class="bg-white/10 backdrop-blur px-4 py-3 rounded-xl border border-white/20">
+          <div class="text-amber-400 text-xs font-bold uppercase tracking-wider mb-1">Turno / Pacote</div>
+          <div class="text-sm font-medium">Cotação dinâmica por diária</div>
+        </div>
+        <div class="bg-white/10 backdrop-blur px-4 py-3 rounded-xl border border-white/20">
+          <div class="text-amber-400 text-xs font-bold uppercase tracking-wider mb-1">Check-in</div>
+          <div class="text-sm font-medium">GPS com validação de local</div>
+        </div>
       </div>
 
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <a href="#empresa-card" class="btn-rm-amber btn btn-lg touch-target flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 font-semibold">
+          <i data-lucide="building-2" class="w-4 h-4"></i> Acessar como Empresa
+        </a>
+        <a href="#profissional-card" class="btn-rm-amber-outline btn btn-lg touch-target flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3 font-semibold border-amber-300">
+          <i data-lucide="user-check" class="w-4 h-4"></i> Acessar como Profissional
+        </a>
+      </div>
     </div>
+
+    <!-- Elementos decorativos abstratos (sem impacto na acessibilidade) -->
+    <div class="absolute top-0 right-0 w-64 h-64 bg-amber-500/20 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
+    <div class="absolute bottom-0 left-0 w-72 h-72 brand-dark/10 rounded-full blur-4xl -ml-16 -mb-16 pointer-events-none"></div>
+  </section>
+
+  <!-- ========================================================================
+       CARDS PRINCIPAIS - EMPRESA E PROFISSIONAL
+       ======================================================================== -->
+  <main class="flex-1 max-w-6xl mx-auto w-full px-6 py-16">
+
+    <!-- Mensagem de boas-vindas / deslogado -->
+    {% if deslogado %}
+    <div class="alert alert-info mb-8 p-3 text-sm text-center font-medium animate-fade-in" role="alert">
+      Você foi deslogado. Faça login novamente para continuar.
+    </div>
+    {% endif %}
+
+    <div class="text-center mb-12 animate-fade-in">
+      <h2 class="text-2xl md:text-3xl font-bold text-slate-900 mb-3">Escolha seu portal</h2>
+      <p class="text-slate-500 text-sm">Acesso direto para login ou cadastro rápido.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+
+      <!-- ====================================================================
+           CARD EMPRESA
+           ==================================================================== -->
+      <section id="empresa-card" class="card-hub p-0 bg-white rounded-2xl overflow-hidden flex flex-col animate-fade-in-up" style="animation-delay: 0.1s;">
+        <div class="p-8">
+          <div class="flex items-center gap-3 mb-6">
+            <div class="w-10 h-10 rounded-xl bg-brand-light text-brand-dark flex items-center justify-center">
+              <i data-lucide="building-2" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-lg font-bold text-slate-900">Portal Corporativo</h3>
+              <p class="text-xs text-slate-500 leading-tight">Empresa contratante</p>
+            </div>
+          </div>
+          <p class="text-sm text-slate-600 mb-8 leading-relaxed">
+            Publique diárias, solicite cotações de pacote, acompanhe alocações e gerencie seu perfil corporativo em São José dos Campos e região.
+          </p>
+
+          <div class="space-y-3">
+            <a href="/empresa/login" hx-get="/empresa/login" hx-target="#empresa-login-panel" hx-swap="innerHTML" class="btn-rm-amber btn w-full touch-target justify-center items-center gap-2 font-semibold text-sm px-6 py-3">
+              <i data-lucide="log-in" class="w-4 h-4"></i> Acessar como Empresa
+            </a>
+            <a href="/cadastro/empresa" class="btn-rm-amber-outline btn w-full touch-target justify-center items-center gap-2 font-semibold text-sm px-6 py-3 border-amber-300">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Cadastrar Empresa
+            </a>
+          </div>
+
+          <!-- Painel de login embutido (preenchido via HTMX) -->
+          <div id="empresa-login-panel" class="mt-6 pt-6 border-t border-slate-100 animate-fade-in" style="animation-delay: 0.2s;"></div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           CARD PROFISSIONAL
+           ==================================================================== -->
+      <section id="profissional-card" class="card-hub p-0 bg-white rounded-2xl overflow-hidden flex flex-col animate-fade-in-up" style="animation-delay: 0.2s;">
+        <div class="p-8">
+          <div class="flex items-center gap-3 mb-6">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-100">
+              <i data-lucide="user-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-lg font-bold text-slate-900">App do Profissional</h3>
+              <p class="text-xs text-slate-500 leading-tight">Profissional verificado</p>
+            </div>
+          </div>
+          <p class="text-sm text-slate-600 mb-8 leading-relaxed">
+            Aceite oportunidades de trabalho, gerencie suas diárias aceitas, visualize pacotes atribuídos e faça check-in via GPS com validação de local.
+          </p>
+
+          <div class="space-y-3">
+            <a href="/profissional/login" hx-get="/profissional/login" hx-target="#profissional-login-panel" hx-swap="innerHTML" class="btn-rm-amber btn w-full touch-target justify-center items-center gap-2 font-semibold text-sm px-6 py-3">
+              <i data-lucide="log-in" class="w-4 h-4"></i> Acessar como Profissional
+            </a>
+            <a href="/cadastro/profissional" class="btn-rm-amber-outline btn w-full touch-target justify-center items-center gap-2 font-semibold text-sm px-6 py-3 border-amber-300">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Cadastrar Profissional
+            </a>
+          </div>
+
+          <!-- Painel de login embutido (preenchido via HTMX) -->
+          <div id="profissional-login-panel" class="mt-6 pt-6 border-t border-slate-100 animate-fade-in" style="animation-delay: 0.2s;"></div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ====================================================================
+         GESTÃO INTERNA (discreto)
+         ==================================================================== -->
+    <section class="mt-12 flex items-center justify-center animate-fade-in-up" style="animation-delay: 0.3s;">
+      <div class="flex items-center gap-3 px-6 py-3 bg-slate-50 border border-slate-200 rounded-full text-xs font-medium text-slate-600">
+        <i data-lucide="shield-check" class="w-3 h-3 text-slate-400"></i>
+        <span>Ambiente corporativo</span>
+        <a href="/admin/login" class="ml-3 px-3 py-1 bg-brand-light text-brand-dark rounded-full hover:bg-brand-light/80 transition-colors touch-target">
+          Gestão Interna <i data-lucide="arrow-right" class="w-3 h-3 ml-1"></i>
+        </a>
+      </div>
+    </section>
+
   </main>
 
-  <!-- Footer -->
-  <footer class="py-6 border-t border-slate-200 text-center text-xs text-slate-400">
-    RM Facilities • RM Express v0.1.0 • São José dos Campos - SP
+  <!-- ========================================================================
+       FOOTER
+       ======================================================================== -->
+  <footer class="py-8 border-t border-slate-200 bg-white">
+    <div class="max-w-6xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-2">
+        <img src="/static/img/logo-rm-express.png" alt="RM Express" class="h-6 w-auto object-contain" />
+        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">RM Express</span>
+      </div>
+      <p class="text-xs text-slate-400">
+        RM Facilities • RM Express v0.1.0 • São José dos Campos - SP
+      </p>
+      <div class="flex items-center gap-4 text-xs text-slate-400">
+        <a href="/login" class="hover:text-brand-dark transition-colors">Entrar</a>
+        <span class="text-slate-300">•</span>
+        <a href="/cadastro/empresa" class="hover:text-amber-700 transition-colors">Cadastrar Empresa</a>
+        <span class="text-slate-300">•</span>
+        <a href="/cadastro/profissional" class="hover:text-amber-700 transition-colors">Cadastrar Profissional</a>
+      </div>
+    </div>
   </footer>
 
   <script>
     lucide.createIcons();
+
+    // Garante que links de login dentro dos cards não carreguem página completa
+    // quando hx não estiver disponível, o comportamento normal de âncora se aplica
+    document.addEventListener('DOMContentLoaded', function () {
+      // Previne duplo clique em CTAs
+      document.querySelectorAll('.btn-rm-amber, .btn-rm-amber-outline').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          if (this.classList.contains('htmx-request')) {
+            e.preventDefault();
+          }
+        });
+      });
+    });
   </script>
 </body>
 </html>
