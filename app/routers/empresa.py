@@ -122,8 +122,8 @@ def cotar_preco_diaria(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_empresa_required),
 ):
-    # Bloquear se cadastro da empresa estiver pendente (exceto super_admin)
-    verificar_empresa_status_aprovacao(db, usuario)
+    # Cotação é simulação de preço: permite cadastro pendente.
+    # Exige apenas usuário autenticado como empresa ou super_admin (via get_current_empresa_required).
 
     # Monta lista de datas ISO (YYYY-MM-DD) a partir de datas_vagas (vírgula) ou data_vaga única
     datas_iso: list[str] = []

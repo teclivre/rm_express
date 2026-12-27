@@ -156,7 +156,7 @@
              hx-swap="innerHTML"
              hx-indicator="#lista-vagas-loading"
              hx-on::beforeSwap="diffTableRows('lista-vagas', event)"
-             hx-on::after-request="if(event.detail.xhr.status == 401 || event.detail.xhr.status == 403) { this.removeAttribute('hx-trigger'); }"
+             hx-on::after-request="if(event.detail.xhr.status == 303 || event.detail.xhr.status == 401 || event.detail.xhr.status == 403) { this.removeAttribute('hx-trigger'); }"
              hx-on::after-request="atualizarKPIs()">
           <div id="lista-vagas-loading" class="htmx-indicator flex justify-center py-8 hidden">
             <div class="loading loading-spinner loading-md text-accent"></div>
