@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from typing import Optional
 from fastapi import FastAPI, Request, Depends, status
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -43,8 +44,8 @@ def home(request: Request):
 
 
 @app.get("/login")
-def login_hub(request: Request):
-    return templates.TemplateResponse(request=request, name="login_hub.html", context={"request": request})
+def login_hub(request: Request, deslogado: Optional[str] = None):
+    return templates.TemplateResponse(request=request, name="login_hub.html", context={"request": request, "deslogado": deslogado})
 
 
 @app.get("/empresa")

@@ -92,6 +92,12 @@
           <p class="text-slate-500 mt-2">Acesse seu painel para continuar.</p>
         </div>
 
+        {% if deslogado %}
+        <div class="alert alert-info mb-6 p-3 text-xs text-center font-medium" id="deslogado-alert">
+          Você foi deslogado. Faça login novamente para continuar.
+        </div>
+        {% endif %}
+
         <div class="flex border-b border-slate-200 mb-8">
           <button id="tab-empresa" onclick="switchTab('empresa')" class="tab-btn flex-1 tab-active py-3 px-4">Sou Empresa</button>
           <button id="tab-profissional" onclick="switchTab('profissional')" class="tab-btn flex-1 tab-inactive py-3 px-4">Sou Profissional</button>

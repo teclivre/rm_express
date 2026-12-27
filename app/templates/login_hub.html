@@ -52,6 +52,12 @@
       <p class="text-slate-500 mt-2 text-base">Portais independentes e isolados com autenticação dedicada.</p>
     </div>
 
+    {% if deslogado %}
+    <div class="alert alert-info mb-6 p-3 text-xs text-center font-medium" id="deslogado-alert">
+      Você foi deslogado. Faça login novamente para continuar.
+    </div>
+    {% endif %}
+
     <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
       
       <!-- Card Empresa -->

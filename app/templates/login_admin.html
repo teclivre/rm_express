@@ -54,6 +54,12 @@
     </div>
     {% endif %}
 
+    {% if deslogado %}
+    <div class="alert alert-info mb-6 p-3 text-xs text-center font-medium" id="deslogado-alert">
+      Você foi deslogado. Faça login novamente para continuar.
+    </div>
+    {% endif %}
+
     <form hx-post="/empresa/login" class="space-y-4">
       <div class="form-control">
         <label class="label">

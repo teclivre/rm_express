@@ -30,11 +30,11 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 # Gestão / Admin Login & Logout
 # ---------------------------------------------------------------------------
 @router.get("/admin/login")
-def login_admin_page(request: Request, erro: Optional[str] = None):
+def login_admin_page(request: Request, erro: Optional[str] = None, deslogado: Optional[str] = None):
     return templates.TemplateResponse(
         request=request,
         name="login_admin.html",
-        context={"request": request, "erro": erro},
+        context={"request": request, "erro": erro, "deslogado": deslogado},
     )
 
 
@@ -72,7 +72,7 @@ def login_admin(
 
 @router.post("/admin/logout")
 def logout_admin():
-    response = RedirectResponse(url="/admin/login", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/admin/login?deslogado=1", status_code=status.HTTP_303_SEE_OTHER)
     response.delete_cookie(COOKIE_ADMIN)
     return response
 
@@ -81,11 +81,11 @@ def logout_admin():
 # Empresa Login & Logout
 # ---------------------------------------------------------------------------
 @router.get("/empresa/login")
-def login_empresa_page(request: Request, erro: Optional[str] = None):
+def login_empresa_page(request: Request, erro: Optional[str] = None, deslogado: Optional[str] = None):
     return templates.TemplateResponse(
         request=request,
         name="login_empresa.html",
-        context={"request": request, "erro": erro},
+        context={"request": request, "erro": erro, "deslogado": deslogado},
     )
 
 
@@ -135,7 +135,7 @@ def login_empresa(
 
 @router.post("/empresa/logout")
 def logout_empresa():
-    response = RedirectResponse(url="/empresa/login", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/empresa/login?deslogado=1", status_code=status.HTTP_303_SEE_OTHER)
     response.delete_cookie(COOKIE_EMPRESA)
     return response
 
@@ -144,11 +144,11 @@ def logout_empresa():
 # Profissional Login & Logout
 # ---------------------------------------------------------------------------
 @router.get("/profissional/login")
-def login_profissional_page(request: Request, erro: Optional[str] = None):
+def login_profissional_page(request: Request, erro: Optional[str] = None, deslogado: Optional[str] = None):
     return templates.TemplateResponse(
         request=request,
         name="login_profissional.html",
-        context={"request": request, "erro": erro},
+        context={"request": request, "erro": erro, "deslogado": deslogado},
     )
 
 
@@ -198,7 +198,7 @@ def login_profissional(
 
 @router.post("/profissional/logout")
 def logout_profissional():
-    response = RedirectResponse(url="/profissional/login", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/profissional/login?deslogado=1", status_code=status.HTTP_303_SEE_OTHER)
     response.delete_cookie(COOKIE_PROFISSIONAL)
     return response
 
@@ -208,7 +208,7 @@ def logout_profissional():
 # ---------------------------------------------------------------------------
 @router.post("/auth/logout")
 def logout_all():
-    response = RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/login?deslogado=1", status_code=status.HTTP_303_SEE_OTHER)
     response.delete_cookie(COOKIE_ADMIN)
     response.delete_cookie(COOKIE_EMPRESA)
     response.delete_cookie(COOKIE_PROFISSIONAL)
