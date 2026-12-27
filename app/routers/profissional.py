@@ -167,9 +167,22 @@ def listar_vagas_partial(
     etag = hashlib.md5(html).hexdigest()
     if_none_match = request.headers.get("if-none-match")
     if if_none_match and if_none_match.strip('"') == etag:
-        return Response(status_code=304, headers={"ETag": f'"{etag}"'})
+        return Response(
+            status_code=304,
+            headers={
+                "ETag": f'"{etag}"',
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            },
+        )
 
-    return Response(content=html, media_type="text/html", headers={"ETag": f'"{etag}"'})
+    return Response(
+        content=html,
+        media_type="text/html",
+        headers={
+            "ETag": f'"{etag}"',
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        },
+    )
 
 
 @router.get("/diarias-partial")

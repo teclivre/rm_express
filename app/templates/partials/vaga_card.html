@@ -79,6 +79,8 @@
       hx-post="/profissionais/vagas/{{ vaga.id }}/aceitar"
       hx-target="#lista-vagas"
       hx-swap="innerHTML"
+      hx-on::click="this.disabled = true"
+      hx-on::after-request="this.disabled = false; if(event.detail.xhr.status >= 400) { document.body.dispatchEvent(new CustomEvent('htmx:responseError', {detail: {xhr: event.detail.xhr}})); }"
       class="btn btn-accent btn-xs px-4 py-2{% if prof_pendente %} btn-disabled opacity-50 pointer-events-none{% endif %}"
       {% if prof_pendente %}disabled title="Cadastro pendente: aguarde a aprovação para aceitar vagas."{% endif %}
     >
