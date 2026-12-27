@@ -34,6 +34,16 @@
     <span id="texto-erro" class="font-medium"></span>
   </div>
 
+  {% if prof_pendente %}
+  <div class="mb-8 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex items-center gap-3 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
+    <i data-lucide="alert-circle" class="w-5 h-5 text-[#F39200] shrink-0"></i>
+    <div>
+      <p class="font-bold text-xs uppercase tracking-wider">Cadastro Pendente</p>
+      <p class="text-xs">Seu cadastro ainda está sendo analisado pela gestão. Você não pode se candidatar ou aceitar vagas até que seu cadastro seja verificado.</p>
+    </div>
+  </div>
+  {% endif %}
+
   <!-- Aviso de política de cancelamento -->
   <div class="mb-8 p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-center gap-3 shadow-sm">
     <i data-lucide="clock" class="w-5 h-5 text-[#0B5780] shrink-0"></i>
@@ -101,7 +111,12 @@
       </div>
     </div>
     <div class="modal-action flex gap-3">
-      <button type="button" class="btn btn-accent" onclick="aceitarPopupVaga()">
+      <button
+        type="button"
+        class="btn btn-accent{% if prof_pendente %} btn-disabled opacity-50 pointer-events-none{% endif %}"
+        onclick="aceitarPopupVaga()"
+        {% if prof_pendente %}disabled title="Cadastro pendente: aguarde a aprovação para aceitar vagas."{% endif %}
+      >
         Aceitar Vaga
       </button>
       <button type="button" class="btn" onclick="fecharPopupNovaVaga()">
@@ -255,10 +270,15 @@
         htmx.ajax("GET", "/profissionais/vagas-partial", { target: "#lista-vagas", swap: "innerHTML" });
         htmx.ajax("GET", "/profissionais/diarias-partial", { target: "#minhas-diarias", swap: "innerHTML" });
       } else {
-        const erroTexto = erroDiv;
-        if (erroTexto) {
-          erroTexto.classList.remove("hidden");
-          erroTexto.textContent = "Não foi possível aceitar a vaga. Ela pode já ter sido aceita por outro profissional.";
+        let erroTexto = "Não foi possível aceitar a vaga.";
+        try {
+          const corpo = await resposta.json();
+          if (corpo.detail) erroTexto = corpo.detail;
+        } catch (_) {}
+        const erroDiv = document.getElementById("popup-vaga-erro");
+        if (erroDiv) {
+          erroDiv.classList.remove("hidden");
+          erroDiv.textContent = erroTexto;
         }
         if (btnAceitar) btnAceitar.disabled = false;
         if (btnDismiss) btnDismiss.disabled = false;

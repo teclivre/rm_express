@@ -17,7 +17,7 @@ from app.services.regras_negocio import (
 )
 from app.routers.empresa import get_taxa_cancelamento
 from app.schemas import CheckinRequest, CheckinOut
-from app.dependencies import exigir_roles_html, get_current_profissional_required, registrar_auditoria
+from app.dependencies import exigir_roles_html, get_current_profissional_required, registrar_auditoria, verificar_profissional_status_aprovacao
 
 logger = logging.getLogger(__name__)
 
@@ -85,13 +85,23 @@ def _enriquecer_vagas_pacote(vagas):
 @router.get("/profissional")
 def dashboard_profissional(
     request: Request,
+    db: Session = Depends(get_db),
     usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
 ):
     """Serve o dashboard HTML exclusivo do profissional."""
+    prof = db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
+    if not prof and usuario.role == RoleUsuario.super_admin:
+        prof = db.query(Profissional).first()
+    prof_pendente = prof is not None and prof.status_aprovacao != "verificado"
     return templates.TemplateResponse(
         request=request,
         name="profissional_dashboard.html",
-        context={"request": request, "usuario": usuario},
+        context={
+            "request": request,
+            "usuario": usuario,
+            "profissional": prof,
+            "prof_pendente": prof_pendente,
+        },
     )
 
 
@@ -102,6 +112,12 @@ def listar_vagas_partial(
     usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
 ):
     """Retorna fragmento HTML com lista de vagas disponíveis (suporte a ETag para polling leve)."""
+    # Verificar status do profissional para banner/botões
+    prof = db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
+    if not prof and usuario.role == RoleUsuario.super_admin:
+        prof = db.query(Profissional).first()
+    prof_pendente = prof is not None and prof.status_aprovacao != "verificado"
+
     vagas = db.query(Vaga).filter(Vaga.status == "aberta").order_by(Vaga.criado_em.desc()).all()
     vagas = _enriquecer_vagas_pacote(vagas)
 
@@ -114,7 +130,7 @@ def listar_vagas_partial(
     html = templates.TemplateResponse(
         request=request,
         name="partials/vaga_card.html",
-        context={"request": request, "vagas": vagas, "usuario": usuario, "erros_json": erros_json}
+        context={"request": request, "vagas": vagas, "usuario": usuario, "erros_json": erros_json, "prof_pendente": prof_pendente}
     ).body
 
     etag = hashlib.md5(html).hexdigest()
@@ -177,14 +193,8 @@ def aceitar_vaga(
 ):
     """Aceita uma vaga aberta. Se a vaga pertencer a um lote (múltiplas datas),
     aceita todas as vagas do lote como um único pacote."""
-    prof = _obter_profissional(db, usuario)
-    if not prof:
-        prof = db.query(Profissional).first()
-        if not prof:
-            prof = Profissional(usuario_id=usuario.id, nome_completo=f"Profissional {usuario.email}", cpf="123.456.789-00", status_aprovacao="verificado")
-            db.add(prof)
-            db.commit()
-            db.refresh(prof)
+    # Verifica status cadastral do profissional (bloqueia se pendente, exceto super_admin)
+    prof = verificar_profissional_status_aprovacao(db, usuario)
 
     try:
         vaga = db.query(Vaga).filter(Vaga.id == vaga_id).with_for_update().first()
@@ -237,9 +247,8 @@ def cancelar_diaria(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
 ):
-    prof = _obter_profissional(db, usuario)
-    if not prof:
-        raise HTTPException(status_code=404, detail="Perfil de profissional não encontrado.")
+    # Verifica status cadastral do profissional (bloqueia se pendente, exceto super_admin)
+    prof = verificar_profissional_status_aprovacao(db, usuario)
 
     try:
         vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.profissional_id == prof.id).with_for_update().first()
@@ -305,9 +314,9 @@ def registrar_checkin(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
 ):
-    prof = db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
-    if not prof:
-        raise HTTPException(status_code=404, detail="Perfil de profissional não encontrado para este usuário.")
+    # Verifica status cadastral do profissional (bloqueia se pendente, exceto super_admin)
+    prof = verificar_profissional_status_aprovacao(db, usuario)
+
     vaga = db.query(Vaga).filter(Vaga.id == vaga_id).first()
     if not vaga: raise HTTPException(status_code=404, detail="Vaga não encontrada.")
     

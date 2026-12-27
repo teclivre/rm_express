@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.models import Empresa, Vaga, Usuario, Checkin, RoleUsuario, ConfiguracaoSistema, Profissional
-from app.dependencies import get_current_empresa_required, registrar_auditoria
+from app.dependencies import get_current_empresa_required, registrar_auditoria, verificar_empresa_status_aprovacao
 from app.services.precificacao import calcular_valor_pacote
 
 router = APIRouter(prefix="/empresas", tags=["Empresas"])
@@ -86,8 +86,25 @@ def get_taxa_cancelamento(db: Session, vaga: Vaga) -> float:
     return round(vaga.valor_final * taxa_percentual / 100.0, 2)
 
 @router.get("/empresa")
-def dashboard_empresa(request: Request, usuario: Usuario = Depends(get_current_empresa_required)):
-    return templates.TemplateResponse(request=request, name="empresa_dashboard.html", context={"request": request, "usuario": usuario})
+def dashboard_empresa(
+    request: Request,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_current_empresa_required),
+):
+    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
+    if not empresa and usuario.role == RoleUsuario.super_admin:
+        empresa = db.query(Empresa).first()
+    empresa_pendente = empresa is not None and empresa.status_aprovacao != "aprovada"
+    return templates.TemplateResponse(
+        request=request,
+        name="empresa_dashboard.html",
+        context={
+            "request": request,
+            "usuario": usuario,
+            "empresa": empresa,
+            "empresa_pendente": empresa_pendente,
+        },
+    )
 
 @router.get("/modal-publicar")
 def modal_publicar_vaga(request: Request, usuario: Usuario = Depends(get_current_empresa_required)):
@@ -105,6 +122,9 @@ def cotar_preco_diaria(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_empresa_required),
 ):
+    # Bloquear se cadastro da empresa estiver pendente (exceto super_admin)
+    verificar_empresa_status_aprovacao(db, usuario)
+
     # Monta lista de datas ISO (YYYY-MM-DD) a partir de datas_vagas (vírgula) ou data_vaga única
     datas_iso: list[str] = []
     if datas_vagas and datas_vagas.strip():
@@ -189,16 +209,8 @@ def publicar_vaga(
     usuario: Usuario = Depends(get_current_empresa_required),
 ):
     try:
-        empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
-        if not empresa:
-            # Super admin pode testar com a primeira empresa disponível
-            if usuario.role == RoleUsuario.super_admin:
-                empresa = db.query(Empresa).first()
-            if not empresa:
-                return JSONResponse(
-                    content={"detail": "Empresa não encontrada para este usuário."},
-                    status_code=400,
-                )
+        # Verifica status cadastral da empresa (bloqueia se pendente, exceto super_admin)
+        empresa = verificar_empresa_status_aprovacao(db, usuario)
 
         # Determinar lista de datas ISO (YYYY-MM-DD)
         datas_iso: list[str] = []
@@ -369,12 +381,7 @@ def publicar_vaga(
 
 @router.get("/vagas/{vaga_id}/editar")
 def modal_editar_vaga(vaga_id: int, request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
-    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
-    if not empresa:
-        if usuario.role == RoleUsuario.super_admin:
-            empresa = db.query(Empresa).first()
-        if not empresa:
-            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+    empresa = verificar_empresa_status_aprovacao(db, usuario)
     vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.empresa_id == empresa.id).first()
     if not vaga: raise HTTPException(status_code=404, detail="Vaga não encontrada.")
 
@@ -403,12 +410,7 @@ def detalhes_vaga(
     usuario: Usuario = Depends(get_current_empresa_required),
 ):
     """Retorna os detalhes completos de uma vaga/pacote, incluindo cada data com seu valor individual."""
-    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
-    if not empresa:
-        if usuario.role == RoleUsuario.super_admin:
-            empresa = db.query(Empresa).first()
-        if not empresa:
-            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+    empresa = verificar_empresa_status_aprovacao(db, usuario)
     vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.empresa_id == empresa.id).first()
     if not vaga:
         raise HTTPException(status_code=404, detail="Vaga não encontrada.")
@@ -496,12 +498,7 @@ def salvar_edicao_vaga(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_empresa_required),
 ):
-    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
-    if not empresa:
-        if usuario.role == RoleUsuario.super_admin:
-            empresa = db.query(Empresa).first()
-        if not empresa:
-            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+    empresa = verificar_empresa_status_aprovacao(db, usuario)
     vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.empresa_id == empresa.id).first()
     if not vaga: raise HTTPException(status_code=404, detail="Vaga não encontrada.")
 
@@ -612,12 +609,7 @@ def salvar_edicao_vaga(
 
 @router.post("/vagas/{vaga_id}/excluir")
 def excluir_vaga(vaga_id: int, request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
-    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
-    if not empresa:
-        if usuario.role == RoleUsuario.super_admin:
-            empresa = db.query(Empresa).first()
-        if not empresa:
-            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+    empresa = verificar_empresa_status_aprovacao(db, usuario)
     vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.empresa_id == empresa.id).first()
     if not vaga or vaga.status != "aberta": raise HTTPException(status_code=400, detail="Vaga não pode ser excluída.")
     
@@ -632,12 +624,7 @@ def excluir_vaga(vaga_id: int, request: Request, db: Session = Depends(get_db), 
 
 @router.post("/vagas/{vaga_id}/cancelar")
 def cancelar_vaga_aceita(vaga_id: int, request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
-    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
-    if not empresa:
-        if usuario.role == RoleUsuario.super_admin:
-            empresa = db.query(Empresa).first()
-        if not empresa:
-            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+    empresa = verificar_empresa_status_aprovacao(db, usuario)
 
     try:
         vaga = db.query(Vaga).filter(Vaga.id == vaga_id, Vaga.empresa_id == empresa.id).with_for_update().first()

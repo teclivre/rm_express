@@ -29,13 +29,24 @@
         hx-get="/empresas/modal-publicar"
         hx-target="#modal-container"
         hx-swap="innerHTML"
-        class="btn btn-accent btn-sm flex items-center gap-2 ml-auto md:ml-0 mt-4 md:mt-0"
+        class="btn btn-accent btn-sm flex items-center gap-2 ml-auto md:ml-0 mt-4 md:mt-0{% if empresa_pendente %} btn-disabled opacity-50 pointer-events-none{% endif %}"
+        {% if empresa_pendente %}disabled title="Cadastro pendente: aguarde a aprovação para publicar vagas."{% endif %}
       >
         <i data-lucide="plus-circle" class="w-5 h-5"></i>
         Publicar Nova Diária
       </button>
     </div>
   </div>
+
+  {% if empresa_pendente %}
+  <div class="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex items-center gap-3 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
+    <i data-lucide="alert-circle" class="w-5 h-5 text-[#F39200] shrink-0"></i>
+    <div>
+      <p class="font-bold text-xs uppercase tracking-wider">Cadastro Pendente</p>
+      <p class="text-xs">Seu cadastro ainda está sendo analisado pela gestão. Você não pode publicar novas vagas até que seu cadastro seja aprovado.</p>
+    </div>
+  </div>
+  {% endif %}
 
   <!-- Cards Resumo (KPIs) -->
   <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">

@@ -3,7 +3,7 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
-from app.models import Usuario, RoleUsuario, AuditLog
+from app.models import Usuario, RoleUsuario, AuditLog, Empresa, Profissional
 
 # ---------------------------------------------------------------------------
 # Nomes de Cookies isolados por Portal
@@ -174,3 +174,54 @@ def exigir_roles_html(roles_permitidos: List[RoleUsuario]):
         return user
 
     return dependency
+
+
+# ---------------------------------------------------------------------------
+# Validação de status cadastral (pendente / aprovado)
+# ---------------------------------------------------------------------------
+def verificar_empresa_status_aprovacao(db: Session, usuario: Usuario) -> Empresa:
+    """
+    Retorna a Empresa se estiver aprovada.
+    Levanta HTTPException 403 se o cadastro estiver pendente/bloqueado e o usuário
+    não for super_admin.
+    """
+    is_super = usuario.role == RoleUsuario.super_admin
+
+    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
+    if not empresa:
+        if is_super:
+            empresa = db.query(Empresa).first()
+        if not empresa:
+            raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+
+    if not is_super and empresa.status_aprovacao != "aprovada":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cadastro pendente: aguarde a aprovação para publicar vagas de diária.",
+        )
+
+    return empresa
+
+
+def verificar_profissional_status_aprovacao(db: Session, usuario: Usuario) -> Profissional:
+    """
+    Retorna o Profissional se estiver verificado.
+    Levanta HTTPException 403 se o cadastro estiver pendente/suspenso e o usuário
+    não for super_admin.
+    """
+    is_super = usuario.role == RoleUsuario.super_admin
+
+    prof = db.query(Profissional).filter(Profissional.usuario_id == usuario.id).first()
+    if not prof:
+        if is_super:
+            prof = db.query(Profissional).first()
+        if not prof:
+            raise HTTPException(status_code=404, detail="Profissional não encontrado.")
+
+    if not is_super and prof.status_aprovacao != "verificado":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cadastro pendente: aguarde a aprovação para se candidatar ou aceitar vagas.",
+        )
+
+    return prof
