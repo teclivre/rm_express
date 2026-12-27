@@ -307,123 +307,180 @@ table.table > thead > tr > th {
 }
 
 /* ============================================
-   PAINEL ADMIN - Padronização visual (light theme)
-   Remove dark mode, zebra escuro e cores inconsistentes
+   PAINEL ADMIN - Tema claro forçado (vence qualquer regra anterior/inline)
+   Remove fundo escuro/navy de dark mode, prefers-color-scheme e daisyUI
    ============================================ */
 
-/* 1. Tabela zebra - força tema claro, sem linhas escuras */
-table.table-zebra tbody tr:nth-child(even),
-.table-zebra > tbody > tr:nth-child(even) {
-  background-color: #ffffff !important;
-}
-
-table.table-zebra tbody tr,
-.table-zebra > tbody > tr {
-  background-color: #ffffff !important;
-}
-
-table.table-zebra tbody tr:hover,
-.table-zebra > tbody > tr:hover {
+/* 1. Tabela zebra - força tema claro em TODAS as linhas */
+html body table.table-zebra tbody tr:nth-child(even),
+html body .table-zebra > tbody > tr:nth-child(even) {
   background-color: #f8fafc !important;
 }
 
-/* Texto de alto contraste nas células da tabela */
-table.table-zebra td,
-table.table-zebra th {
-  color: #0f172a !important;
+html body table.table-zebra tbody tr:nth-child(odd),
+html body .table-zebra > tbody > tr:nth-child(odd),
+html body table.table-zebra tbody tr,
+html body .table-zebra > tbody > tr {
+  background-color: #ffffff !important;
 }
 
-/* 2. Inputs da tabela de regras financeiras - fundo branco, borda suave, texto escuro, foco âmbar */
-table.table-zebra input[type="number"],
-table.table-zebra .input,
-.admin-financeiro-table input,
-#financeiro-regras-table input {
+html body table.table-zebra tbody tr:hover,
+html body .table-zebra > tbody > tr:hover {
+  background-color: #fff7ed !important;
+}
+
+/* Texto de alto contraste em todas as células (inclui Operador de Caixa, Recepção, etc.) */
+html body table.table-zebra td,
+html body table.table-zebra th,
+html body .table-zebra > tbody > tr > td,
+html body .table-zebra > tbody > tr > th {
+  color: #0f172a !important;
+  background-color: inherit !important;
+}
+
+/* 2. Inputs numéricos (VALOR BASE, MÍN. MULTIPLICADOR, MÁX. MULTIPLICADOR) */
+html body table.table-zebra input[type="number"],
+html body table.table-zebra .input,
+html body .admin-financeiro-table input,
+html body #financeiro-regras-table input,
+html body .table-zebra input {
   background-color: #ffffff !important;
+  color: #0f172a !important;
   border: 1px solid #cbd5e1 !important;
+}
+
+html body table.table-zebra input[type="number"]:focus,
+html body table.table-zebra .input:focus,
+html body .admin-financeiro-table input:focus,
+html body #financeiro-regras-table input:focus,
+html body .table-zebra input:focus {
+  outline: none !important;
+  border-color: #d97706 !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2) !important;
+  background-color: #ffffff !important;
   color: #0f172a !important;
 }
 
-table.table-zebra input[type="number"]:focus,
-table.table-zebra .input:focus,
-.admin-financeiro-table input:focus,
-#financeiro-regras-table input:focus {
-  outline: none !important;
-  border-color: #F39200 !important;
-  box-shadow: 0 0 0 2px rgba(243, 146, 0, 0.2) !important;
-  background-color: #ffffff !important;
-}
-
-/* 3. Cards - bordas suaves, cantos arredondados, sombra leve, fundo branco */
-.card.card-bordered,
-.card-bordered {
+/* 3. Cards - borda suave, cantos 16px, sombra leve, fundo branco */
+html body .card.card-bordered,
+html body .card-bordered {
   border: 1px solid #e2e8f0 !important;
-  border-radius: 12px !important;
+  border-radius: 16px !important;
   box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.06) !important;
   background-color: #ffffff !important;
 }
 
 /* 4. Botões - padronizar na paleta âmbar/laranja do projeto */
-.btn-primary {
+html body .btn-primary {
   background: #F39200 !important;
   color: #ffffff !important;
   border: none !important;
 }
 
-.btn-primary:hover {
+html body .btn-primary:hover {
   background: #d98200 !important;
 }
 
 /* 5. Item ativo do menu lateral - âmbar/laranja */
-.sidebar-link.active {
+html body .sidebar-link.active {
   background: #F39200 !important;
   color: #ffffff !important;
 }
 
-/* 6. Neutralizar qualquer dark mode residual (prefers-color-scheme ou classe dark) */
+/* 6. Neutralizar dark mode via prefers-color-scheme (vence qualquer regra de sistema) */
 @media (prefers-color-scheme: dark) {
-  table.table-zebra tbody tr:nth-child(even),
-  .table-zebra > tbody > tr:nth-child(even) {
-    background-color: #ffffff !important;
-  }
-
-  table.table-zebra tbody tr,
-  .table-zebra > tbody > tr {
-    background-color: #ffffff !important;
-  }
-
-  table.table-zebra tbody tr:hover,
-  .table-zebra > tbody > tr:hover {
+  html body table.table-zebra tbody tr:nth-child(even),
+  html body .table-zebra > tbody > tr:nth-child(even) {
     background-color: #f8fafc !important;
   }
 
-  .card.card-bordered,
-  .card-bordered {
+  html body table.table-zebra tbody tr,
+  html body .table-zebra > tbody > tr {
+    background-color: #ffffff !important;
+  }
+
+  html body table.table-zebra tbody tr:hover,
+  html body .table-zebra > tbody > tr:hover {
+    background-color: #fff7ed !important;
+  }
+
+  html body table.table-zebra td,
+  html body table.table-zebra th,
+  html body .table-zebra > tbody > tr > td,
+  html body .table-zebra > tbody > tr > th {
+    color: #0f172a !important;
+    background-color: inherit !important;
+  }
+
+  html body .card.card-bordered,
+  html body .card-bordered {
     border-color: #e2e8f0 !important;
     background-color: #ffffff !important;
   }
 
-  .input,
-  table.table-zebra input {
+  html body .input,
+  html body table.table-zebra input,
+  html body .table-zebra input {
     background-color: #ffffff !important;
     border-color: #cbd5e1 !important;
     color: #0f172a !important;
   }
+
+  html body .btn-primary {
+    background: #F39200 !important;
+    color: #ffffff !important;
+  }
+
+  html body .sidebar-link.active {
+    background: #F39200 !important;
+    color: #ffffff !important;
+  }
 }
 
-.dark table.table-zebra tbody tr:nth-child(even),
-.dark .table-zebra > tbody > tr:nth-child(even),
-.dark table.table-zebra tbody tr,
-.dark .table-zebra > tbody > tr {
+/* 7. Neutralizar classe .dark (vence qualquer ativação via JS/Tailwind) */
+html body.dark table.table-zebra tbody tr:nth-child(even),
+html body.dark .table-zebra > tbody > tr:nth-child(even) {
+  background-color: #f8fafc !important;
+}
+
+html body.dark table.table-zebra tbody tr,
+html body.dark .table-zebra > tbody > tr {
   background-color: #ffffff !important;
 }
 
-.dark table.table-zebra td,
-.dark table.table-zebra th,
-.dark .card.card-bordered,
-.dark .card-bordered,
-.dark .input,
-.dark table.table-zebra input {
+html body.dark table.table-zebra tbody tr:hover,
+html body.dark .table-zebra > tbody > tr:hover {
+  background-color: #fff7ed !important;
+}
+
+html body.dark table.table-zebra td,
+html body.dark table.table-zebra th,
+html body.dark .table-zebra > tbody > tr > td,
+html body.dark .table-zebra > tbody > tr > th {
   color: #0f172a !important;
+  background-color: inherit !important;
+}
+
+html body.dark .card.card-bordered,
+html body.dark .card-bordered {
+  border-color: #e2e8f0 !important;
+  background-color: #ffffff !important;
+}
+
+html body.dark .input,
+html body.dark table.table-zebra input,
+html body.dark .table-zebra input {
   background-color: #ffffff !important;
   border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+html body.dark .btn-primary {
+  background: #F39200 !important;
+  color: #ffffff !important;
+}
+
+html body.dark .sidebar-link.active {
+  background: #F39200 !important;
+  color: #ffffff !important;
 }
