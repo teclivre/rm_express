@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from typing import Optional
 import json
+import re
 from fastapi import FastAPI, Request, Depends, status
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -45,6 +46,26 @@ def from_json_filter(val):
     return []
 
 
+def formatar_cpf(val):
+    """Formata CPF (11 dígitos) para 000.000.000-00."""
+    if not val:
+        return ""
+    d = re.sub(r"\D", "", str(val))
+    if len(d) == 11:
+        return f"{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}"
+    return val
+
+
+def formatar_cep(val):
+    """Formata CEP (8 dígitos) para 00000-000."""
+    if not val:
+        return ""
+    d = re.sub(r"\D", "", str(val))
+    if len(d) == 8:
+        return f"{d[:5]}-{d[5:]}"
+    return val
+
+
 def get_item(d, key):
     """Função global Jinja para acessar item de dicionário por chave."""
     if isinstance(d, dict):
@@ -53,6 +74,8 @@ def get_item(d, key):
 
 
 templates.env.filters["from_json"] = from_json_filter
+templates.env.filters["formatar_cpf"] = formatar_cpf
+templates.env.filters["formatar_cep"] = formatar_cep
 templates.env.globals["get_item"] = get_item
 
 

@@ -47,7 +47,29 @@ def _from_json_filter(val):
         return []
 
 
+def formatar_cpf(val):
+    """Formata CPF (11 dígitos) para 000.000.000-00."""
+    if not val:
+        return ""
+    d = re.sub(r"\D", "", str(val))
+    if len(d) == 11:
+        return f"{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}"
+    return val
+
+
+def formatar_cep(val):
+    """Formata CEP (8 dígitos) para 00000-000."""
+    if not val:
+        return ""
+    d = re.sub(r"\D", "", str(val))
+    if len(d) == 8:
+        return f"{d[:5]}-{d[5:]}"
+    return val
+
+
 templates.env.filters["from_json"] = _from_json_filter
+templates.env.filters["formatar_cpf"] = formatar_cpf
+templates.env.filters["formatar_cep"] = formatar_cep
 
 
 def validar_integridade_pacotes(vagas: list) -> list[str]:
