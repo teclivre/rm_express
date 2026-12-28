@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models import Empresa, Vaga, Usuario, Checkin, RoleUsuario, ConfiguracaoSistema, Profissional
 from app.dependencies import get_current_empresa_required, registrar_auditoria, verificar_empresa_status_aprovacao
 from app.services.precificacao import calcular_valor_pacote
+from app.services.notificacoes import notificar_nova_vaga
 
 router = APIRouter(prefix="/empresas", tags=["Empresas"])
 templates = Jinja2Templates(directory="app/templates")
@@ -191,7 +192,7 @@ def cotar_preco_diaria(
     )
 
 @router.post("/vagas")
-def publicar_vaga(
+async def publicar_vaga(
     request: Request,
     titulo: str = Form(...),
     local: str = Form(...),
@@ -359,6 +360,20 @@ def publicar_vaga(
         # Retornar a tabela atualizada (mesmo fragmento de antes)
         vagas = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
         total_valor = sum(v.valor_final for v in vagas) if vagas else 0.0
+
+        # Notificar profissionais conectados via SSE sobre a nova vaga
+        try:
+            await notificar_nova_vaga(
+                vaga_id=db_vaga.id,
+                empresa_id=empresa.id,
+                titulo=titulo,
+                local=local,
+                data_vaga=data_inicial.isoformat(),
+                valor_total=valor_total_pacote,
+            )
+        except Exception:
+            logger.exception("Erro ao disparar notificação SSE de nova vaga")
+
         return templates.TemplateResponse(
             request=request,
             name="partials/vaga_rows.html",

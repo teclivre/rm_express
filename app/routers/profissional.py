@@ -5,7 +5,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from app.services.regras_negocio import (
     calcular_distancia_metros,
     RAIO_MAXIMO_METROS,
 )
+from app.services.notificacoes import notification_manager
 from app.routers.empresa import get_taxa_cancelamento
 from app.schemas import CheckinRequest, CheckinOut
 from app.dependencies import (
@@ -666,3 +667,19 @@ def salvar_edicao_perfil_profissional(
         content="<div class='text-green-600 text-sm font-medium p-4'>Dados atualizados com sucesso!</div>",
         headers={"HX-Trigger": "perfilAtualizado"},
     )
+
+
+@router.get("/notificacoes/sse")
+async def notificacoes_sse(
+    request: Request,
+    usuario: Usuario = Depends(exigir_roles_html([RoleUsuario.profissional])),
+):
+    """
+    Endpoint SSE para notificações em tempo real.
+    O frontend se conecta aqui para receber eventos de novas vagas publicadas
+    por empresas, disparando popups instantâneos no dashboard do profissional.
+    """
+    client_id = f"prof_{usuario.id}"
+    queue = await notification_manager.register(client_id)
+
+    return notification_manager.sse_response(client_id, queue)

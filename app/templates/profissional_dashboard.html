@@ -545,6 +545,76 @@
       () => alert("Não foi possível obter sua localização.")
     );
   }
+
+  // ============================================
+  // SSE - Notificações em tempo real de novas vagas
+  // Quando uma empresa publica uma vaga, aparece popup instantâneo
+  // ============================================
+  let sseEventSource = null;
+
+  function conectarSSE() {
+    if (sseEventSource) {
+      sseEventSource.close();
+    }
+
+    const url = "/profissionais/notificacoes/sse";
+
+    try {
+      sseEventSource = new EventSource(url);
+
+      sseEventSource.onopen = () => {
+        console.log("[SSE] Conectado ao servidor de notificações");
+      };
+
+      sseEventSource.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === "nova_vaga") {
+            mostrarPopupNovaVagaSSE(msg.data);
+          }
+        } catch (e) {
+          console.error("[SSE] Erro ao processar mensagem:", e);
+        }
+      };
+
+      sseEventSource.onerror = (err) => {
+        console.error("[SSE] Erro de conexão:", err);
+        sseEventSource.close();
+        sseEventSource = null;
+        // Tentar reconectar após 5 segundos
+        setTimeout(conectarSSE, 5000);
+      };
+    } catch (e) {
+      console.error("[SSE] Não foi possível conectar:", e);
+      setTimeout(conectarSSE, 5000);
+    }
+  }
+
+  function mostrarPopupNovaVagaSSE(dados) {
+    const popup = document.getElementById("popup-nova-vaga");
+    if (!popup) return;
+
+    document.getElementById("popup-vaga-titulo").textContent = dados.titulo || "Nova Vaga";
+    document.getElementById("popup-vaga-local").textContent = dados.local || "";
+    document.getElementById("popup-vaga-data").textContent = dados.data_vaga || "";
+    document.getElementById("popup-vaga-valor").textContent = "R$ " + (parseFloat(dados.valor_total || 0)).toFixed(2);
+
+    popup.dataset.vagaId = dados.vaga_id;
+    popup.classList.remove("hidden");
+
+    // Tocar som de notificação
+    try {
+      const audio = new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg");
+      audio.play().catch(() => {});
+    } catch {}
+  }
+
+  // Conectar ao SSE quando o DOM estiver pronto
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", conectarSSE);
+  } else {
+    conectarSSE();
+  }
 </script>
 {% endblock %}
 
