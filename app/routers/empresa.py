@@ -2,17 +2,27 @@ import hashlib
 import json
 import logging
 from datetime import date, datetime, timedelta, timezone
-from typing import Optional
+from typing import Optional, List
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.models import Empresa, Vaga, Usuario, Checkin, RoleUsuario, ConfiguracaoSistema, Profissional
-from app.dependencies import get_current_empresa_required, registrar_auditoria, verificar_empresa_status_aprovacao
-from app.services.precificacao import calcular_valor_pacote
+from app.dependencies import (
+    get_current_empresa_required,
+    get_current_empresa,
+    registrar_auditoria,
+    verificar_empresa_status_aprovacao,
+)
+from app.services.precificacao_dinamica import (
+    calcular_precificacao_pacote,
+    PrecificacaoInput,
+)
 from app.services.notificacoes import notificar_nova_vaga
+from app.schemas import PrecificacaoCotacaoOut
 
 router = APIRouter(prefix="/empresas", tags=["Empresas"])
 templates = Jinja2Templates(directory="app/templates")
@@ -41,6 +51,82 @@ templates.env.filters["from_json"] = _from_json_filter
 def get_config_valor(db: Session, chave: str, valor_padrao: str = "0") -> str:
     cfg = db.query(ConfiguracaoSistema).filter(ConfiguracaoSistema.chave == chave).first()
     return cfg.valor if cfg else valor_padrao
+
+
+# ---------------------------------------------------------------------------
+# Filtro de abas do painel da empresa
+# ---------------------------------------------------------------------------
+
+_STATUS_POR_TAB = {
+    "todas": None,
+    "abertas": "aberta",
+    "andamento": "aceita",
+    "concluidas": "finalizada",
+    "canceladas": "cancelada",
+}
+
+_TAB_POR_STATUS = {
+    "aberta": "abertas",
+    "aceita": "andamento",
+    "finalizada": "concluidas",
+    "cancelada": "canceladas",
+}
+
+# Valor de status_filtro usado no template para destacar o botao ativo da aba
+_TAB_PARA_STATUS_FILTRO = {
+    "todas": "todas",
+    "abertas": "aberta",
+    "andamento": "aceita",
+    "concluidas": "finalizada",
+    "canceladas": "cancelada",
+}
+
+_COOKIE_ABA = "rm_empresa_aba"
+
+
+def _normalizar_filtro(request: Request, status: Optional[str] = None, aba: Optional[str] = None):
+    """Resolve o filtro de status da tabela de vagas.
+
+    Prioridade: query ?aba= > query ?status= > cookie rm_empresa_aba > padrao 'abertas'.
+    Retorna (status_db, tab_atual, status_filtro), sendo status_db None quando a aba e 'todas'.
+    status_filtro e o valor usado no template para destacar o botao ativo.
+    """
+    if aba is not None:
+        a = str(aba).strip().lower()
+        if a in _STATUS_POR_TAB:
+            tab = a
+            return _STATUS_POR_TAB[a], tab, _TAB_PARA_STATUS_FILTRO[tab]
+    if status is not None:
+        s = str(status).strip().lower()
+        if s == "todas":
+            return None, "todas", "todas"
+        if s in _TAB_POR_STATUS:
+            tab = _TAB_POR_STATUS[s]
+            return s, tab, _TAB_PARA_STATUS_FILTRO[tab]
+    cookie = request.cookies.get(_COOKIE_ABA)
+    if cookie in _STATUS_POR_TAB:
+        tab = cookie
+        return _STATUS_POR_TAB[cookie], tab, _TAB_PARA_STATUS_FILTRO[tab]
+    return "aberta", "abertas", "aberta"
+
+
+def _contadores_kpis(db: Session, empresa: Optional[Empresa]) -> dict:
+    """Total de vagas da empresa por status (usado nos cards KPI do painel)."""
+    cont = {"abertas": 0, "andamento": 0, "concluidas": 0, "canceladas": 0}
+    if not empresa:
+        return cont
+    rows = (
+        db.query(Vaga.status, func.count(Vaga.id))
+        .filter(Vaga.empresa_id == empresa.id)
+        .group_by(Vaga.status)
+        .all()
+    )
+    mapa = {"aberta": "abertas", "aceita": "andamento", "finalizada": "concluidas", "cancelada": "canceladas"}
+    for status, qtd in rows:
+        chave = mapa.get(status)
+        if chave:
+            cont[chave] = int(qtd)
+    return cont
 
 
 def _taxa_por_data(valor_diaria: float, taxa_percentual: float) -> float:
@@ -96,6 +182,12 @@ def dashboard_empresa(
     if not empresa and usuario.role == RoleUsuario.super_admin:
         empresa = db.query(Empresa).first()
     empresa_pendente = empresa is not None and empresa.status_aprovacao != "aprovada"
+
+    aba_cookie = request.cookies.get(_COOKIE_ABA)
+    tab_atual = aba_cookie if aba_cookie in _STATUS_POR_TAB else "abertas"
+    _map_tab_status = {"todas": None, "abertas": "aberta", "andamento": "aceita", "concluidas": "finalizada", "canceladas": "cancelada"}
+    status_filtro = _map_tab_status.get(tab_atual, "aberta")
+    kpis = _contadores_kpis(db, empresa)
     return templates.TemplateResponse(
         request=request,
         name="empresa_dashboard.html",
@@ -104,6 +196,9 @@ def dashboard_empresa(
             "usuario": usuario,
             "empresa": empresa,
             "empresa_pendente": empresa_pendente,
+            "tab_atual": tab_atual,
+            "status_filtro": status_filtro,
+            "kpis": kpis,
         },
     )
 
@@ -120,13 +215,36 @@ def cotar_preco_diaria(
     local: Optional[str] = Form("São José dos Campos - SP"),
     hora_entrada: Optional[str] = Form("08:00"),
     hora_saida: Optional[str] = Form("17:00"),
+    duracao_horas: Optional[float] = Form(None),
+    nivel_funcao: Optional[str] = Form("operacional"),
+    insalubridade: Optional[str] = Form("nao"),
+    periculosidade: Optional[str] = Form("nao"),
+    certificacoes_epis: Optional[str] = Form(None),
+    esforco_volume: Optional[float] = Form(None),
+    distancia_raio_km: Optional[float] = Form(None),
+    acesso_transporte: Optional[str] = Form("boa"),
+    piso_regional_cct: Optional[float] = Form(None),
+    desconto_pacote: Optional[float] = Form(0.0),
+    suporte_local: Optional[bool] = Form(False),
+    risco_cliente: Optional[str] = Form("baixo"),
+    margem_tributos_taxas: Optional[float] = Form(0.15),
+    min_diaria: Optional[float] = Form(None),
+    max_diaria: Optional[float] = Form(None),
+    revisao_manual: Optional[bool] = Form(False),
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_empresa_required),
 ):
-    # Cotação é simulação de preço: permite cadastro pendente.
-    # Exige apenas usuário autenticado como empresa ou super_admin (via get_current_empresa_required).
+    """
+    Cotação de preço dinâmica para diárias e pacotes.
 
-    # Monta lista de datas ISO (YYYY-MM-DD) a partir de datas_vagas (vírgula) ou data_vaga única
+    ACESSÍVEL para empresas com cadastro pendente (simulação de preço).
+    O bloqueio 403 aplica-se apenas à publicação real (POST /empresas/vagas).
+    Super_admin não tem restrição de cadastro.
+    """
+    # Cotação é simulação de preço: permite cadastro pendente.
+    # Exige apenas usuário autenticado como empresa ou super_admin.
+
+    # Monta lista de datas ISO (YYYY-MM-DD)
     datas_iso: list[str] = []
     if datas_vagas and datas_vagas.strip():
         for d in datas_vagas.split(","):
@@ -137,13 +255,15 @@ def cotar_preco_diaria(
         datas_iso.append(data_vaga.strip())
 
     if not datas_iso:
+        if request.headers.get("accept", "").startswith("application/json"):
+            return JSONResponse(content={"detail": "Informe ao menos uma data para cotação."}, status_code=400)
         return templates.TemplateResponse(
             request=request,
             name="partials/cotacao_resultado.html",
             context={"request": request, "erro": "Informe ao menos uma data para cotação."},
         )
 
-    # Validação de datas passadas (aviso visual - não bloqueia a cotação)
+    # Validação de datas passadas (aviso visual - não bloqueia)
     hoje = date.today()
     datas_passadas_br: list[str] = []
     datas_iso_validas: list[str] = []
@@ -157,17 +277,45 @@ def cotar_preco_diaria(
         else:
             datas_iso_validas.append(d_iso)
 
+    # Parse certificações (lista separada por vírgula)
+    certs: List[str] = []
+    if certificacoes_epis and certificacoes_epis.strip():
+        certs = [c.strip() for c in certificacoes_epis.split(",") if c.strip()]
+
+    # Constrói entrada de precificação
+    entrada = PrecificacaoInput(
+        funcao=titulo,
+        regiao=local or "São José dos Campos - SP",
+        data_vaga=date.fromisoformat(datas_iso_validas[0]) if datas_iso_validas else None,
+        hora_entrada=hora_entrada or "08:00",
+        hora_saida=hora_saida or "17:00",
+        duracao_horas=duracao_horas,
+        nivel_funcao=nivel_funcao or "operacional",
+        insalubridade=insalubridade or "nao",
+        periculosidade=periculosidade or "nao",
+        certificacoes_epis=certs,
+        esforco_volume=esforco_volume,
+        distancia_raio_km=distancia_raio_km,
+        acesso_transporte=acesso_transporte or "boa",
+        piso_regional_cct=piso_regional_cct,
+        desconto_pacote=desconto_pacote or 0.0,
+        suporte_local=suporte_local or False,
+        risco_cliente=risco_cliente or "baixo",
+        margem_tributos_taxas=margem_tributos_taxas or 0.15,
+        min_diaria=min_diaria,
+        max_diaria=max_diaria,
+        revisao_manual=revisao_manual or False,
+    )
+
     try:
-        resultado = calcular_valor_pacote(
+        resultado = calcular_precificacao_pacote(
             db=db,
-            funcao=titulo,
+            entrada=entrada,
             datas_iso=datas_iso_validas if datas_iso_validas else datas_iso,
-            regiao_sjc=local or "São José dos Campos - SP",
-            hora_entrada=hora_entrada or "08:00",
-            hora_saida=hora_saida or "17:00",
-            consultar_banco=False,
         )
     except ValueError as ve:
+        if request.headers.get("accept", "").startswith("application/json"):
+            return JSONResponse(content={"detail": str(ve)}, status_code=400)
         return templates.TemplateResponse(
             request=request,
             name="partials/cotacao_resultado.html",
@@ -175,12 +323,57 @@ def cotar_preco_diaria(
         )
     except Exception as e:
         logger.exception("Erro ao calcular cotação do pacote")
+        if request.headers.get("accept", "").startswith("application/json"):
+            return JSONResponse(content={"detail": f"Erro ao calcular cotação: {str(e)}"}, status_code=500)
         return templates.TemplateResponse(
             request=request,
             name="partials/cotacao_resultado.html",
             context={"request": request, "erro": f"Erro ao calcular cotação: {str(e)}"},
         )
 
+    # Resposta JSON para chamadas de API
+    if request.headers.get("accept", "").startswith("application/json") or request.headers.get("content-type", "").startswith("application/json"):
+        return JSONResponse(content={
+            "valor_calculado": resultado.valor_calculado,
+            "valor_por_dia": resultado.valor_por_dia,
+            "valor_total_pacote": resultado.valor_total_pacote,
+            "quantidade_diarias": resultado.quantidade_diarias,
+            "valor_base": resultado.valor_base,
+            "valor_bruto": resultado.valor_bruto,
+            "valor_com_adicionais": resultado.valor_com_adicionais,
+            "valor_com_descontos": resultado.valor_com_descontos,
+            "valor_final_bruto": resultado.valor_final_bruto,
+            "min_diaria": resultado.min_diaria,
+            "max_diaria": resultado.max_diaria,
+            "atingiu_piso": resultado.atingiu_piso,
+            "atingiu_teto": resultado.atingiu_teto,
+            "requer_revisao_manual": resultado.requer_revisao_manual,
+            "multiplicador_total": resultado.multiplicador_total,
+            "total_adicionais": resultado.total_adicionais,
+            "total_descontos": resultado.total_descontos,
+            # Comissão da plataforma
+            "comissao_percentual": resultado.comissao_percentual,
+            "valor_comissao": resultado.valor_comissao,
+            "valor_profissional": resultado.valor_profissional,
+            "valor_total_empresa": resultado.valor_total_empresa,
+            # Configuração e versão de precificação (auditoria)
+            "pricing_version": resultado.pricing_version,
+            "promocao_aplicada": resultado.promocao_aplicada,
+            "breakdown": [
+                {
+                    "variavel": b.variavel,
+                    "descricao": b.descricao,
+                    "valor_entrada": b.valor_entrada,
+                    "fator_aplicado": b.fator_aplicado,
+                    "impacto_reais": b.impacto_reais,
+                    "observacao": b.observacao,
+                }
+                for b in resultado.breakdown
+            ],
+            "observacoes": resultado.observacoes,
+        })
+
+    # Resposta HTML para HTMX (template existente)
     return templates.TemplateResponse(
         request=request,
         name="partials/cotacao_resultado.html",
@@ -294,27 +487,42 @@ async def publicar_vaga(
                     status_code=400,
                 )
 
-        # Calcular precificação do pacote (valor por data e total somado)
-        resultado_pacote = calcular_valor_pacote(
-            db=db,
+        # Calcular precificação do pacote com o motor dinâmico (20 variáveis + comissão)
+        entrada_prec = PrecificacaoInput(
             funcao=titulo,
-            datas_iso=datas_iso,
-            regiao_sjc=local or "São José dos Campos - SP",
+            regiao=local or "São José dos Campos - SP",
+            data_vaga=datas_parse[0],
             hora_entrada=hora_entrada_str,
             hora_saida=hora_saida or "17:00",
-            consultar_banco=False,
+            # Campos não informados no formulário usam defaults do motor
+        )
+        resultado_prec = calcular_precificacao_pacote(
+            db=db,
+            entrada=entrada_prec,
+            datas_iso=datas_iso,
         )
 
-        quantidade_diarias = resultado_pacote.quantidade_diarias
-        valor_total_pacote = resultado_pacote.valor_total_pacote
-        valor_medio = resultado_pacote.valor_por_diaria_media
+        quantidade_diarias = resultado_prec.quantidade_diarias
+        valor_total_pacote = resultado_prec.valor_total_pacote
+        valor_medio = resultado_prec.valor_calculado  # valor médio por diária (compatibilidade)
         data_inicial = datas_parse[0]
         data_final = datas_parse[-1]
 
         # Monta JSON de valor por diária: { "YYYY-MM-DD": valor, ... }
-        valor_por_diaria_json = {}
-        for item in resultado_pacote.detalhamento_por_data:
-            valor_por_diaria_json[item.data_iso] = item.valor_final
+        valor_por_diaria_json = dict(resultado_prec.valor_por_dia)
+
+        # Breakdown serializado para snapshot de auditoria
+        breakdown_snapshot = json.dumps([
+            {
+                "variavel": b.variavel,
+                "descricao": b.descricao,
+                "valor_entrada": b.valor_entrada,
+                "fator_aplicado": b.fator_aplicado,
+                "impacto_reais": b.impacto_reais,
+                "observacao": b.observacao,
+            }
+            for b in resultado_prec.breakdown
+        ])
 
         # Salvar como 1 único registro de Vaga (pacote)
         db_vaga = Vaga(
@@ -329,10 +537,10 @@ async def publicar_vaga(
             status="aberta",
             hora_entrada=hora_entrada_str,
             hora_saida=hora_saida or "17:00",
-            total_horas=resultado_pacote.detalhamento_por_data[0].total_horas if resultado_pacote.detalhamento_por_data else 8.0,
-            valor_hora_base=resultado_pacote.detalhamento_por_data[0].valor_hora_base if resultado_pacote.detalhamento_por_data else 18.75,
-            valor_base=resultado_pacote.detalhamento_por_data[0].valor_base if resultado_pacote.detalhamento_por_data else 150.00,
-            multiplicador_dinamico=resultado_pacote.detalhamento_por_data[0].multiplicador_dinamico if resultado_pacote.detalhamento_por_data else 1.0,
+            total_horas=8.0,
+            valor_hora_base=round(resultado_prec.valor_base / 8.0, 2),
+            valor_base=resultado_prec.valor_base,
+            multiplicador_dinamico=resultado_prec.multiplicador_total,
             valor_final=valor_total_pacote,  # soma total do pacote
             taxa_cancelamento=round(valor_total_pacote * 0.15, 2),  # taxa sobre o total do pacote
             # Campos de pacote único
@@ -342,6 +550,13 @@ async def publicar_vaga(
             data_inicial=data_inicial,
             data_final=data_final,
             preco_calculado_em=datetime.now(timezone.utc).replace(tzinfo=None),
+            # Snapshot de precificação (auditoria)
+            pricing_version=resultado_prec.pricing_version,
+            breakdown_snapshot=breakdown_snapshot,
+            comissao_percentual=resultado_prec.comissao_percentual,
+            valor_comissao=resultado_prec.valor_comissao,
+            valor_profissional=resultado_prec.valor_profissional,
+            valor_total_empresa=resultado_prec.valor_total_empresa,
         )
         db.add(db_vaga)
         db.commit()
@@ -374,6 +589,10 @@ async def publicar_vaga(
         except Exception:
             logger.exception("Erro ao disparar notificação SSE de nova vaga")
 
+        # Preservar a aba ativa (vem via ?aba= injetado pelo htmx:configRequest)
+        _status_db, _tab_atual, _status_filtro = _normalizar_filtro(
+            request, aba=request.query_params.get("aba")
+        )
         return templates.TemplateResponse(
             request=request,
             name="partials/vaga_rows.html",
@@ -381,7 +600,9 @@ async def publicar_vaga(
                 "request": request,
                 "vagas": vagas,
                 "total_valor": total_valor,
-                "status_filtro": "aberta",
+                "status_filtro": _status_filtro,
+                "tab_atual": _tab_atual,
+                "kpis": _contadores_kpis(db, empresa),
                 "agora": datetime.now(timezone.utc).replace(tzinfo=None),
             },
             headers={"HX-Trigger": "vagaPublicada"},
@@ -575,26 +796,39 @@ def salvar_edicao_vaga(
             status_code=400,
         )
 
-    # Recalcular precificação do pacote
-    resultado_pacote = calcular_valor_pacote(
-        db=db,
+    # Recalcular precificação do pacote com o motor dinâmico
+    entrada_prec = PrecificacaoInput(
         funcao=titulo,
-        datas_iso=datas_iso,
-        regiao_sjc=local or "São José dos Campos - SP",
+        regiao=local or "São José dos Campos - SP",
+        data_vaga=datas_parse[0],
         hora_entrada=hora_entrada or "08:00",
         hora_saida=hora_saida or "17:00",
-        consultar_banco=False,
+    )
+    resultado_prec = calcular_precificacao_pacote(
+        db=db,
+        entrada=entrada_prec,
+        datas_iso=datas_iso,
     )
 
-    quantidade_diarias = resultado_pacote.quantidade_diarias
-    valor_total_pacote = resultado_pacote.valor_total_pacote
-    valor_medio = resultado_pacote.valor_por_diaria_media
+    quantidade_diarias = resultado_prec.quantidade_diarias
+    valor_total_pacote = resultado_prec.valor_total_pacote
+    valor_medio = resultado_prec.valor_calculado
     data_inicial = datas_parse[0]
     data_final = datas_parse[-1]
 
-    valor_por_diaria_json = {}
-    for item in resultado_pacote.detalhamento_por_data:
-        valor_por_diaria_json[item.data_iso] = item.valor_final
+    valor_por_diaria_json = dict(resultado_prec.valor_por_dia)
+
+    breakdown_snapshot = json.dumps([
+        {
+            "variavel": b.variavel,
+            "descricao": b.descricao,
+            "valor_entrada": b.valor_entrada,
+            "fator_aplicado": b.fator_aplicado,
+            "impacto_reais": b.impacto_reais,
+            "observacao": b.observacao,
+        }
+        for b in resultado_prec.breakdown
+    ])
 
     vaga.titulo = titulo
     vaga.local = f"{local}, {numero or ''} - {bairro or ''}, {cep or ''}".strip(" ,-")
@@ -610,17 +844,38 @@ def salvar_edicao_vaga(
     vaga.valor_final = valor_total_pacote
     vaga.hora_entrada = hora_entrada or "08:00"
     vaga.hora_saida = hora_saida or "17:00"
-    vaga.total_horas = resultado_pacote.detalhamento_por_data[0].total_horas if resultado_pacote.detalhamento_por_data else 8.0
-    vaga.valor_hora_base = resultado_pacote.detalhamento_por_data[0].valor_hora_base if resultado_pacote.detalhamento_por_data else 18.75
-    vaga.valor_base = resultado_pacote.detalhamento_por_data[0].valor_base if resultado_pacote.detalhamento_por_data else 150.00
-    vaga.multiplicador_dinamico = resultado_pacote.detalhamento_por_data[0].multiplicador_dinamico if resultado_pacote.detalhamento_por_data else 1.0
+    vaga.total_horas = 8.0
+    vaga.valor_hora_base = round(resultado_prec.valor_base / 8.0, 2)
+    vaga.valor_base = resultado_prec.valor_base
+    vaga.multiplicador_dinamico = resultado_prec.multiplicador_total
     vaga.preco_calculado_em = datetime.now(timezone.utc).replace(tzinfo=None)
+    # Snapshot de precificação (auditoria)
+    vaga.pricing_version = resultado_prec.pricing_version
+    vaga.breakdown_snapshot = breakdown_snapshot
+    vaga.comissao_percentual = resultado_prec.comissao_percentual
+    vaga.valor_comissao = resultado_prec.valor_comissao
+    vaga.valor_profissional = resultado_prec.valor_profissional
+    vaga.valor_total_empresa = resultado_prec.valor_total_empresa
     db.commit()
 
     registrar_auditoria(db, usuario.id, "EDITAR_VAGA", "Vaga", vaga.id, "Vaga/pacote editada")
     vagas = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
     total_valor = sum(v.valor_final for v in vagas) if vagas else 0.0
-    return templates.TemplateResponse(request=request, name="partials/vaga_rows.html", context={"request": request, "vagas": vagas, "total_valor": total_valor, "status_filtro": "aberta", "agora": datetime.now(timezone.utc).replace(tzinfo=None)}, headers={"HX-Trigger": "vagaPublicada"})
+    # Preservar a aba ativa (vem via ?aba= injetado pelo htmx:configRequest)
+    _status_db, _tab_atual, _status_filtro = _normalizar_filtro(
+        request, aba=request.query_params.get("aba")
+    )
+    return templates.TemplateResponse(
+        request=request, name="partials/vaga_rows.html",
+        context={
+            "request": request, "vagas": vagas, "total_valor": total_valor,
+            "status_filtro": _status_filtro,
+            "tab_atual": _tab_atual,
+            "kpis": _contadores_kpis(db, empresa),
+            "agora": datetime.now(timezone.utc).replace(tzinfo=None),
+        },
+        headers={"HX-Trigger": "vagaPublicada"},
+    )
 
 @router.post("/vagas/{vaga_id}/excluir")
 def excluir_vaga(vaga_id: int, request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
@@ -635,7 +890,21 @@ def excluir_vaga(vaga_id: int, request: Request, db: Session = Depends(get_db), 
 
     vagas = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
     total_valor = sum(v.valor_final for v in vagas) if vagas else 0.0
-    return templates.TemplateResponse(request=request, name="partials/vaga_rows.html", context={"request": request, "vagas": vagas, "total_valor": total_valor, "status_filtro": "aberta", "agora": datetime.now(timezone.utc).replace(tzinfo=None)}, headers={"HX-Trigger": "vagaPublicada"})
+    # Preservar a aba ativa (vem via ?aba= injetado pelo htmx:configRequest)
+    _status_db, _tab_atual, _status_filtro = _normalizar_filtro(
+        request, aba=request.query_params.get("aba")
+    )
+    return templates.TemplateResponse(
+        request=request, name="partials/vaga_rows.html",
+        context={
+            "request": request, "vagas": vagas, "total_valor": total_valor,
+            "status_filtro": _status_filtro,
+            "tab_atual": _tab_atual,
+            "kpis": _contadores_kpis(db, empresa),
+            "agora": datetime.now(timezone.utc).replace(tzinfo=None),
+        },
+        headers={"HX-Trigger": "vagaPublicada"},
+    )
 
 @router.post("/vagas/{vaga_id}/cancelar")
 def cancelar_vaga_aceita(vaga_id: int, request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
@@ -678,10 +947,22 @@ def cancelar_vaga_aceita(vaga_id: int, request: Request, db: Session = Depends(g
 
     vagas = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id).order_by(Vaga.criado_em.desc()).all()
     total_valor = sum(v.valor_final for v in vagas) if vagas else 0.0
+    # Preservar a aba ativa (vem via ?aba= injetado pelo htmx:configRequest)
+    _status_db, _tab_atual, _status_filtro = _normalizar_filtro(
+        request, aba=request.query_params.get("aba")
+    )
     return templates.TemplateResponse(
         request=request,
         name="partials/vaga_rows.html",
-        context={"request": request, "vagas": vagas, "total_valor": total_valor, "status_filtro": "aberta", "agora": datetime.now(timezone.utc).replace(tzinfo=None)},
+        context={
+            "request": request,
+            "vagas": vagas,
+            "total_valor": total_valor,
+            "status_filtro": _status_filtro,
+            "tab_atual": _tab_atual,
+            "kpis": _contadores_kpis(db, empresa),
+            "agora": datetime.now(timezone.utc).replace(tzinfo=None),
+        },
         headers={"HX-Trigger": "vagaPublicada, vagaAceita"},
     )
 
@@ -792,10 +1073,14 @@ def listar_vagas_tabela(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_empresa_required),
     status: Optional[str] = None,
+    aba: Optional[str] = None,
 ):
     empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
     if not empresa and usuario.role == RoleUsuario.super_admin:
         empresa = db.query(Empresa).first()
+
+    status_db, tab_atual, status_filtro = _normalizar_filtro(request, status, aba)
+    kpis = _contadores_kpis(db, empresa)
 
     if not empresa:
         vagas = []
@@ -807,7 +1092,9 @@ def listar_vagas_tabela(
                 "request": request,
                 "vagas": vagas,
                 "total_valor": total_valor,
-                "status_filtro": status or "aberta",
+                "status_filtro": status_filtro,
+                "tab_atual": tab_atual,
+                "kpis": kpis,
                 "agora": datetime.now(timezone.utc).replace(tzinfo=None),
                 "erros_json": [],
             },
@@ -815,11 +1102,8 @@ def listar_vagas_tabela(
 
     query = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id)
 
-    # Default: mostrar apenas vagas abertas quando não houver filtro
-    if status is None:
-        query = query.filter(Vaga.status == "aberta")
-    elif status != "todas":
-        query = query.filter(Vaga.status == status)
+    if status_db is not None:
+        query = query.filter(Vaga.status == status_db)
 
     vagas = query.order_by(Vaga.criado_em.desc()).all()
     total_valor = sum(v.valor_final for v in vagas) if vagas else 0.0
@@ -837,7 +1121,9 @@ def listar_vagas_tabela(
             "request": request,
             "vagas": vagas,
             "total_valor": total_valor,
-            "status_filtro": status or "aberta",
+            "status_filtro": status_db,
+            "tab_atual": tab_atual,
+            "kpis": kpis,
             "agora": datetime.now(timezone.utc).replace(tzinfo=None),
             "erros_json": erros_json,
         },
@@ -897,17 +1183,30 @@ def get_carencia(db: Session = Depends(get_db), usuario: Usuario = Depends(get_c
     return HTMLResponse(content=html.strip())
 
 
+@router.get("/api/kpis")
+def get_kpis(db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_empresa_required)):
+    """Retorna totais de vagas da empresa por status (cards KPI do painel)."""
+    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
+    if not empresa and usuario.role == RoleUsuario.super_admin:
+        empresa = db.query(Empresa).first()
+    return JSONResponse(content=_contadores_kpis(db, empresa))
+
+
 @router.get("/vagas-partial")
 def listar_vagas_partial(
     request: Request,
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_empresa_required),
     status: Optional[str] = None,
+    aba: Optional[str] = None,
 ):
     """Retorna fragmento HTML da tabela de vagas com suporte a ETag (polling leve, 5s)."""
     empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
     if not empresa and usuario.role == RoleUsuario.super_admin:
         empresa = db.query(Empresa).first()
+
+    status_db, tab_atual, status_filtro = _normalizar_filtro(request, status, aba)
+    kpis = _contadores_kpis(db, empresa)
 
     if not empresa:
         vagas = []
@@ -919,7 +1218,9 @@ def listar_vagas_partial(
                 "request": request,
                 "vagas": vagas,
                 "total_valor": total_valor,
-                "status_filtro": status or "aberta",
+                "status_filtro": status_filtro,
+                "tab_atual": tab_atual,
+                "kpis": kpis,
                 "agora": datetime.now(timezone.utc).replace(tzinfo=None),
                 "erros_json": [],
             },
@@ -929,10 +1230,8 @@ def listar_vagas_partial(
 
     query = db.query(Vaga).options(joinedload(Vaga.profissional)).filter(Vaga.empresa_id == empresa.id)
 
-    if status is None:
-        query = query.filter(Vaga.status == "aberta")
-    elif status != "todas":
-        query = query.filter(Vaga.status == status)
+    if status_db is not None:
+        query = query.filter(Vaga.status == status_db)
 
     vagas = query.order_by(Vaga.criado_em.desc()).all()
     total_valor = sum(v.valor_final for v in vagas) if vagas else 0.0
@@ -949,7 +1248,9 @@ def listar_vagas_partial(
             "request": request,
             "vagas": vagas,
             "total_valor": total_valor,
-            "status_filtro": status or "aberta",
+            "status_filtro": status_db,
+            "tab_atual": tab_atual,
+            "kpis": kpis,
             "agora": datetime.now(timezone.utc).replace(tzinfo=None),
             "erros_json": erros_json,
         },

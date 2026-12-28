@@ -210,70 +210,83 @@
 
 /* ============================================
    TABELA DE VAGAS - Portal Empresa
-   Remove espaços brancos indesejados e mantém
-   layout compacto entre cabeçalho e primeira linha.
+   Layout tabular forçado: vence qualquer regra
+   da daisyUI/Tailwind que force block/flex/grid
+   em table, tbody, tr, th ou td.
    ============================================ */
 
-/* Garante que o tbody não tenha altura mínima ou padding excessivo */
+/* O próprio <table> deve ser display: table */
+table.table-zebra,
+.table.table-zebra {
+  display: table !important;
+  width: 100% !important;
+  border-collapse: collapse !important;
+  table-layout: auto !important;
+}
+
+/* O <tbody id="tabela-vagas"> é table-row-group */
 #tabela-vagas {
-  scroll-margin-top: 80px; /* compensa o header fixo (glass-bar h-16 ~ 64px + margem) */
-  min-height: 0 !important;
-  height: auto !important;
-}
-
-/* Remove qualquer altura fixa ou min-height nas linhas da tabela */
-#tabela-vagas tr {
-  min-height: 0 !important;
-  height: auto !important;
-}
-
-/* Remove padding excessivo nas células de cabeçalho (thead vem ANTES do tbody no HTML) */
-#tabela-vagas table thead th,
-#tabela-vagas.closest('table') thead th,
-.table-zebra thead th,
-#tabela-vagas ~ thead th,
-table.table-zebra > thead > tr > th,
-table.table > thead > tr > th {
-  padding-top: 0.5rem !important;
-  padding-bottom: 0.5rem !important;
-}
-
-/* Força o thead da tabela de vagas a ser compacto */
-#tabela-vagas {
-  scroll-margin-top: 80px; /* compensa o header fixo (glass-bar h-16 ~ 64px + margem) */
-  min-height: 0 !important;
-  height: auto !important;
   display: table-row-group !important;
+  scroll-margin-top: 80px;
+  min-height: 0 !important;
+  height: auto !important;
 }
 
-/* Remove qualquer altura fixa ou min-height nas linhas da tabela */
-#tabela-vagas tr {
+/* <thead> é table-header-group */
+table.table-zebra thead,
+#tabela-vagas ~ thead {
+  display: table-header-group !important;
+}
+
+/* <tr> é table-row */
+table.table-zebra tr,
+#tabela-vagas tr,
+.table-zebra > tbody > tr {
+  display: table-row !important;
   min-height: 0 !important;
   height: auto !important;
   line-height: 1.4 !important;
 }
 
-/* Remove espaçamento extra do table-zebra / daisyUI na tabela de vagas */
+/* <th> e <td> são table-cell (seletor de descendente, não filho direto) */
+table.table-zebra th,
+table.table-zebra td,
+#tabela-vagas th,
+#tabela-vagas td,
+.table-zebra > tbody > tr > th,
+.table-zebra > tbody > tr > td {
+  display: table-cell !important;
+  vertical-align: middle !important;
+}
+
+/* Padding compacto nas células de cabeçalho */
+table.table-zebra thead th,
+#tabela-vagas ~ thead th,
+.table-zebra > thead > tr > th {
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+}
+
+/* Padding compacto nas células de dados */
+#tabela-vagas td {
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
+}
+
+/* Altura das linhas sem mínimos fixos */
 .table-zebra > tbody > tr {
   min-height: 0 !important;
   height: auto !important;
   padding: 0 !important;
 }
 
-/* Espaçamento compacto e uniforme entre linhas/cards de pacote */
-#tabela-vagas tr.bg-\[#e6f0f5\],
-#tabela-vagas tr.bg-slate-50/30 {
-  padding-top: 0.5rem !important;
-  padding-bottom: 0.5rem !important;
-}
-
-/* Garante que o grupo de pacote comece colado logo abaixo do cabeçalho */
+/* Primeira linha sem margem superior */
 #tabela-vagas tr:first-child {
   margin-top: 0 !important;
   padding-top: 0 !important;
 }
 
-/* Remove qualquer linha vazia ou spacer oculto */
+/* Linhas vazias/spacer ocultos */
 #tabela-vagas tr:empty,
 #tabela-vagas tr[style*="display: none"],
 #tabela-vagas tr[style*="visibility: hidden"] {
@@ -285,28 +298,58 @@ table.table > thead > tr > th {
   border: none !important;
 }
 
-/* Container da tabela sem altura fixa */
-.overflow-x-auto > table {
+/* Container overflow-x-auto sem margens estranhas */
+.overflow-x-auto > table,
+.overflow-x-auto {
   min-height: 0 !important;
   height: auto !important;
-}
-
-/* Remove margem do overflow-x-auto que pode criar buraco */
-.overflow-x-auto {
   margin-top: 0 !important;
   margin-bottom: 0 !important;
 }
 
-/* Ações Editar/Excluir - manter alinhamento à direita sem espaço extra */
+/* Ações Editar/Excluir - alinhamento à direita */
 #tabela-vagas td[class*="text-right"] {
   padding-top: 1rem !important;
   padding-bottom: 1rem !important;
 }
 
-/* Reduz padding nas células de dados da tabela de vagas */
-#tabela-vagas td {
-  padding-top: 0.75rem !important;
-  padding-bottom: 0.75rem !important;
+/* Neutraliza qualquer display:block/flex/grid da daisyUI nas células da tabela de vagas */
+table.table-zebra > tbody > tr > td,
+table.table-zebra > thead > tr > th,
+#tabela-vagas > tr > td,
+#tabela-vagas > tr > th {
+  display: table-cell !important;
+  float: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+
+/* Pílulas de filtro (Todas / Abertas / Andamento / Concluídas / Canceladas)
+   - texto não cortado na parte inferior */
+#tabela-vagas ~ .btn.btn-xs,
+.filtros-vagas .btn.btn-xs,
+.btn.btn-xs.filtro-vaga,
+#tabela-vagas + .btn.btn-xs,
+.flex.flex-wrap.gap-2 .btn.btn-xs {
+  height: auto !important;
+  min-height: auto !important;
+  padding: 6px 14px !important;
+  line-height: 1.2 !important;
+  font-size: 0.875rem !important;
+}
+
+/* Pílulas de filtro (Todas / Abertas / Andamento / Concluídas / Canceladas)
+   - texto não cortado na parte inferior */
+#tabela-vagas ~ .btn.btn-xs,
+.filtros-vagas .btn.btn-xs,
+.btn.btn-xs.filtro-vaga,
+#tabela-vagas + .btn.btn-xs,
+.flex.flex-wrap.gap-2 .btn.btn-xs {
+  height: auto !important;
+  min-height: auto !important;
+  padding: 6px 14px !important;
+  line-height: 1.2 !important;
+  font-size: 0.875rem !important;
 }
 
 /* ============================================
@@ -669,6 +712,24 @@ html body.dark .form-cadastro-card {
   gap: 0.5rem;
 }
 
+/* Classes de transição por linha mantidas para compatibilidade (admin dashboard etc.).
+   Não são mais aplicadas globalmente ao tbody da empresa - o diff por id cuida das linhas. */
+.tr-fade-in {
+  animation: trFadeIn 0.3s ease-out forwards;
+}
+.tr-fade-out {
+  animation: trFadeOut 0.2s ease-in forwards;
+}
+
+@keyframes trFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes trFadeOut {
+  to { opacity: 0; transform: translateY(-8px); }
+}
+
 /* ============================================
    ANIMAÇÃO DE ENTRADA - apenas linhas/cards recém-adicionados
    ============================================ */
@@ -689,10 +750,38 @@ html body.dark .form-cadastro-card {
 /* Respeitar prefers-reduced-motion: desativa animações de entrada */
 @media (prefers-reduced-motion: reduce) {
   .vaga-card--entering,
-  .vaga-row--entering {
-    animation: none;
+  .vaga-row--entering,
+  .vaga-row--updated,
+  .vaga-row--removing {
+    animation: none !important;
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Linha existente cujo conteúdo mudou: atualiza apenas esse item (180–240ms) */
+.vaga-row--updated {
+  animation: vagaAtualizar 200ms ease-out forwards;
+  opacity: 0;
+  transform: translateY(-2px);
+}
+
+@keyframes vagaAtualizar {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Linha removida: fade-out suave (180ms) apenas nesse <tr> */
+.vaga-row--removing {
+  animation: vagaSair 180ms ease-in forwards;
+}
+
+@keyframes vagaSair {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
   }
 }
 

@@ -65,17 +65,6 @@ def get_current_admin(request: Request, db: Session = Depends(get_db)) -> Option
     return db.query(Usuario).filter(Usuario.email == email, Usuario.ativo == True).first()  # noqa: E712
 
 
-def get_current_admin_required(request: Request, db: Session = Depends(get_db)) -> Usuario:
-    admin = get_current_admin(request, db)
-    roles_gestao = [RoleUsuario.super_admin, RoleUsuario.operacional, RoleUsuario.financeiro, RoleUsuario.comercial]
-    if not admin or admin.role not in roles_gestao:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Acesso negado: faça login no Portal de Gestão Interna."
-        )
-    return admin
-
-
 def get_current_empresa(request: Request, db: Session = Depends(get_db)) -> Optional[Usuario]:
     email = request.cookies.get(COOKIE_EMPRESA)
     if not email:
@@ -85,31 +74,6 @@ def get_current_empresa(request: Request, db: Session = Depends(get_db)) -> Opti
             return db.query(Usuario).filter(Usuario.email == admin_email, Usuario.ativo == True).first()  # noqa: E712
         return None
     return db.query(Usuario).filter(Usuario.email == email, Usuario.ativo == True).first()  # noqa: E712
-
-
-def get_current_empresa_required(request: Request, db: Session = Depends(get_db)) -> Usuario:
-    emp = get_current_empresa(request, db)
-    admin = get_current_admin(request, db)
-    is_super = request.cookies.get(COOKIE_IS_SUPER_ADMIN) == "1"
-
-    if not emp and not admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Acesso negado: faça login no Portal Corporativo de Empresa."
-        )
-
-    # Empresa comum: apenas role empresa
-    if emp and emp.role == RoleUsuario.empresa:
-        return emp
-
-    # Super admin: permite acesso ao portal empresa se tiver cookie de admin válido
-    if admin and admin.role == RoleUsuario.super_admin and is_super:
-        return admin
-
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="Acesso negado: faça login no Portal Corporativo de Empresa."
-    )
 
 
 def get_current_profissional(request: Request, db: Session = Depends(get_db)) -> Optional[Usuario]:
@@ -123,15 +87,68 @@ def get_current_profissional(request: Request, db: Session = Depends(get_db)) ->
     return db.query(Usuario).filter(Usuario.email == email, Usuario.ativo == True).first()  # noqa: E712
 
 
+def _is_html_request(request: Request) -> bool:
+    accept = request.headers.get("accept", "") or ""
+    return "text/html" in accept
+
+
+def _fail_auth(request: Request, detail: str, redirect_url: str, status_code: int = status.HTTP_403_FORBIDDEN):
+    """Levanta RedirectException para navegação HTML, HTTPException para API/fetch."""
+    if _is_html_request(request):
+        raise RedirectException(redirect_url)
+    raise HTTPException(status_code=status_code, detail=detail)
+
+
+def get_current_admin_required(request: Request, db: Session = Depends(get_db)) -> Usuario:
+    admin = get_current_admin(request, db)
+    roles_gestao = [RoleUsuario.super_admin, RoleUsuario.operacional, RoleUsuario.financeiro, RoleUsuario.comercial]
+    if not admin or admin.role not in roles_gestao:
+        _fail_auth(
+            request,
+            detail="Acesso negado: faça login no Portal de Gestão Interna.",
+            redirect_url="/admin/login?erro=sem_permissao",
+        )
+    return admin
+
+
+def get_current_empresa_required(request: Request, db: Session = Depends(get_db)) -> Usuario:
+    emp = get_current_empresa(request, db)
+    admin = get_current_admin(request, db)
+    is_super = request.cookies.get(COOKIE_IS_SUPER_ADMIN) == "1"
+
+    if not emp and not admin:
+        _fail_auth(
+            request,
+            detail="Acesso negado: faça login no Portal Corporativo de Empresa.",
+            redirect_url="/empresa/login?erro=sem_permissao",
+        )
+
+    # Empresa comum: apenas role empresa
+    if emp and emp.role == RoleUsuario.empresa:
+        return emp
+
+    # Super admin: permite acesso ao portal empresa se tiver cookie de admin válido
+    if admin and admin.role == RoleUsuario.super_admin and is_super:
+        return admin
+
+    _fail_auth(
+        request,
+        detail="Acesso negado: faça login no Portal Corporativo de Empresa.",
+        redirect_url="/empresa/login?erro=sem_permissao",
+    )
+
+
 def get_current_profissional_required(request: Request, db: Session = Depends(get_db)) -> Usuario:
     prof = get_current_profissional(request, db)
     admin = get_current_admin(request, db)
     is_super = request.cookies.get(COOKIE_IS_SUPER_ADMIN) == "1"
 
     if not prof and not admin:
-        raise HTTPException(
+        _fail_auth(
+            request,
+            detail="Não autenticado",
+            redirect_url="/profissional/login?erro=sem_permissao",
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Não autenticado"
         )
 
     # Profissional comum: apenas role profissional
@@ -142,9 +159,10 @@ def get_current_profissional_required(request: Request, db: Session = Depends(ge
     if admin and admin.role == RoleUsuario.super_admin and is_super:
         return admin
 
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="Acesso negado: faça login no App do Profissional."
+    _fail_auth(
+        request,
+        detail="Acesso negado: faça login no App do Profissional.",
+        redirect_url="/profissional/login?erro=sem_permissao",
     )
 
 

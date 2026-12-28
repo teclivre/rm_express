@@ -2,13 +2,15 @@ from contextlib import asynccontextmanager
 from typing import Optional
 import json
 import re
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 from fastapi import FastAPI, Request, Depends, status
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app.database import engine, migrar_schema_sqlite
-from app.models import Base, Usuario, RoleUsuario
+from app.database import engine, get_db, migrar_schema_sqlite
+from app.models import Base, Usuario, Empresa, Vaga, RoleUsuario
 import app.models  # noqa: F401
 from app.routers import auth, admin, empresa, profissional, enderecos
 from app.dependencies import (
@@ -102,12 +104,42 @@ def login_hub(request: Request, deslogado: Optional[str] = None):
 @app.get("/empresa")
 def empresa_page(
     request: Request,
+    db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_empresa_required),
 ):
+    empresa = db.query(Empresa).filter(Empresa.usuario_id == usuario.id).first()
+    if not empresa and usuario.role == RoleUsuario.super_admin:
+        empresa = db.query(Empresa).first()
+    empresa_pendente = empresa is not None and empresa.status_aprovacao != "aprovada"
+
+    _COOKIE_ABA = "rm_empresa_aba"
+    _STATUS_POR_TAB = {"todas": None, "abertas": "aberta", "andamento": "aceita", "concluidas": "finalizada", "canceladas": "cancelada"}
+    _MAP_TAB_STATUS = {"todas": None, "abertas": "aberta", "andamento": "aceita", "concluidas": "finalizada", "canceladas": "cancelada"}
+    _STATUS_KPI = {"aberta": "abertas", "aceita": "andamento", "finalizada": "concluidas", "cancelada": "canceladas"}
+
+    aba_cookie = request.cookies.get(_COOKIE_ABA)
+    tab_atual = aba_cookie if aba_cookie in _STATUS_POR_TAB else "abertas"
+    status_filtro = _MAP_TAB_STATUS.get(tab_atual, "aberta")
+
+    kpis = {"abertas": 0, "andamento": 0, "concluidas": 0, "canceladas": 0}
+    if empresa:
+        for status, qtd in db.query(Vaga.status, func.count(Vaga.id)).filter(Vaga.empresa_id == empresa.id).group_by(Vaga.status).all():
+            chave = _STATUS_KPI.get(status)
+            if chave:
+                kpis[chave] = int(qtd)
+
     return templates.TemplateResponse(
         request=request,
         name="empresa_dashboard.html",
-        context={"request": request, "usuario": usuario},
+        context={
+            "request": request,
+            "usuario": usuario,
+            "empresa": empresa,
+            "empresa_pendente": empresa_pendente,
+            "tab_atual": tab_atual,
+            "status_filtro": status_filtro,
+            "kpis": kpis,
+        },
     )
 
 

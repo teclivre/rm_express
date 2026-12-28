@@ -40,6 +40,121 @@
     if (window.DEBUG_LIVE_SYNC) console.log("[live-sync]", msg);
   }
 
+  /* -----------------------------------------------------------------------
+     Estado da aba ativa do painel empresa (persistido em sessionStorage/cookie)
+     ----------------------------------------------------------------------- */
+  function lerAbaAtiva() {
+    try {
+      const el = document.getElementById("tabela-vagas");
+      const v = el && el.getAttribute("data-active-tab");
+      if (v && v !== "abertas") return v;
+      const ss = sessionStorage.getItem("rm_empresa_aba");
+      if (ss && ss !== "abertas") return ss;
+    } catch (_) {}
+    return null;
+  }
+
+  /* -----------------------------------------------------------------------
+     Diff por id das linhas da tabela de vagas (sem piscar a tabela inteira)
+     ----------------------------------------------------------------------- */
+
+  const DIFF_FADE_MS = 180;
+
+  /**
+   * Aplica diff por id entre as linhas atuais de <tbody> e um novo HTML.
+   * - Linhas iguais (mesmo id e mesma assinatura): mantidas no DOM (não removem/re-renderizam/animam).
+   * - Linha removida: fade-out 180ms e remove apenas aquele <tr>.
+   * - Linha nova ou assinatura diferente: troca apenas aquela linha com .vaga-row--updated / .vaga-row--entering.
+   * - Respeita prefers-reduced-motion.
+   */
+  function aplicarDiffVagas(tbody, newHtml) {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = newHtml;
+    const newChildren = Array.from(wrapper.children).filter((el) => el.tagName);
+
+    const newById = new Map();
+    const newOrder = [];
+    const newSig = new Map();
+    for (const el of newChildren) {
+      const id = el.getAttribute("data-vaga-id");
+      if (id) {
+        newById.set(id, el);
+        newOrder.push(id);
+        newSig.set(id, el.getAttribute("data-vaga-sig") || "");
+      }
+    }
+    const newIdSet = new Set(newOrder);
+
+    const oldById = new Map();
+    for (const el of tbody.querySelectorAll("[data-vaga-id]")) {
+      oldById.set(el.getAttribute("data-vaga-id"), el);
+    }
+
+    // 1. Linhas removidas: fade-out suave (permanecem no DOM até a animação acabar)
+    const toRemove = [];
+    for (const [id, el] of oldById) {
+      if (!newIdSet.has(id)) {
+        toRemove.push(el);
+        el.classList.add("vaga-row--removing");
+      }
+    }
+
+    setTimeout(() => {
+      // Remove apenas as linhas que saíram
+      for (const el of toRemove) {
+        if (el.parentElement === tbody) el.remove();
+      }
+
+      // 2. Reconstrói filhos em ordem nova, reaproveitando elementos inalterados
+      const frag = document.createDocumentFragment();
+      for (const el of newChildren) {
+        const id = el.getAttribute("data-vaga-id");
+        let useEl;
+        let changed = false;
+        if (id) {
+          const oldEl = oldById.get(id);
+          const oldSig = oldEl ? oldEl.getAttribute("data-vaga-sig") : null;
+          const nSig = newSig.get(id);
+          if (oldEl && oldSig === nSig) {
+            useEl = oldEl; // inalterada: mantém o elemento no DOM (apenas reposiciona)
+          } else {
+            useEl = newById.get(id);
+            changed = true;
+          }
+        } else {
+          useEl = el; // linha sem id (grupo/total/vazio): re-renderiza normalmente
+          changed = true;
+        }
+        if (changed && id) {
+          // Nova ou alterada: anima apenas esse item
+          useEl.classList.add(
+            oldById.has(id) ? "vaga-row--updated" : "vaga-row--entering"
+          );
+          if (!reducedMotion) {
+            setTimeout(() => {
+              useEl.classList.remove("vaga-row--updated", "vaga-row--entering");
+            }, 240);
+          }
+        }
+        frag.appendChild(useEl);
+      }
+
+      tbody.replaceChildren(frag);
+
+      // Re-renderiza ícones Lucide nas linhas afetadas
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === "function") {
+          window.lucide.createIcons(tbody);
+        }
+      } catch (_) {}
+    }, DIFF_FADE_MS);
+  }
+
+  /* Exposta para uso externo (ex: HTMX beforeSwap da tabela) */
+  window.RMDiffVagas = { aplicarDiffVagas };
+
   function hasModalOpen() {
     // Modal/drawer aberto via classes ou container não vazio
     if (document.body.classList.contains("modal-open")) return true;
@@ -130,6 +245,14 @@
     STATE.inflightCount++;
     if (STATE.inflightCount > 3) STATE.highLoad = true;
 
+    // Preserva a aba ativa na tabela de vagas do painel empresa
+    let requestUrl = t.url;
+    if (t.key === "tabela-vagas") {
+      const aba = lerAbaAtiva();
+      const sep = requestUrl.indexOf("?") < 0 ? "?" : "&";
+      if (aba) requestUrl += sep + "aba=" + encodeURIComponent(aba);
+    }
+
     const headers = {
       Accept: "text/html, application/json",
       ...t.headers,
@@ -140,7 +263,7 @@
     // Em carga alta, alvos leves usam fallback maior (não re-fetch agressivo)
     const effectiveInterval = STATE.highLoad && t.heavy ? Math.max(t.intervalMs, 5000) : t.intervalMs;
 
-    fetch(t.url, { method: t.method, headers })
+    fetch(requestUrl, { method: t.method, headers })
       .then((response) => {
         // 304 Not Modified / 204 No Content => nada mudou, não re-renderiza
         if (response.status === 304 || response.status === 204) {
@@ -324,6 +447,10 @@
         intervalMs: 5000,
         heavy: true,
         headers: { Accept: "text/html" },
+        onUpdate: function (html) {
+          // Diff por id: atualiza apenas o item alterado, sem piscar a tabela
+          window.RMDiffVagas.aplicarDiffVagas(tabelaVagas, html);
+        },
       });
     }
 

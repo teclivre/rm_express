@@ -110,44 +110,59 @@
     </div>
 
     <!-- Filtros de Status -->
-    <div class="flex flex-wrap gap-2 mb-6">
+    <div class="flex flex-wrap gap-2 mb-6" role="tablist" aria-label="Filtro de vagas">
       <button
-        hx-get="/empresas/vagas-tabela?status=todas"
+        role="tab"
+        aria-selected="{% if status_filtro == 'todas' %}true{% else %}false{% endif %}"
+        hx-get="/empresas/vagas-tabela?status=todas&aba=todas"
         hx-target="#tabela-vagas"
         hx-swap="innerHTML"
-        class="btn btn-xs {% if status_filtro == 'todas' %}btn-primary{% else %}btn-outline{% endif %}"
+        hx-on::after-request="definirAba('todas'); atualizarAbaAtiva(this)"
+        class="btn btn-xs filtro-vaga {% if status_filtro == 'todas' %}btn-primary{% else %}btn-outline{% endif %}"
       >
         Todas
       </button>
       <button
-        hx-get="/empresas/vagas-tabela?status=aberta"
+        role="tab"
+        aria-selected="{% if status_filtro == 'aberta' %}true{% else %}false{% endif %}"
+        hx-get="/empresas/vagas-tabela?status=aberta&aba=abertas"
         hx-target="#tabela-vagas"
         hx-swap="innerHTML"
-        class="btn btn-xs {% if status_filtro == 'aberta' %}btn-primary{% else %}btn-outline{% endif %}"
+        hx-on::after-request="definirAba('abertas'); atualizarAbaAtiva(this)"
+        class="btn btn-xs filtro-vaga {% if status_filtro == 'aberta' %}btn-primary{% else %}btn-outline{% endif %}"
       >
         Abertas
       </button>
       <button
-        hx-get="/empresas/vagas-tabela?status=aceita"
+        role="tab"
+        aria-selected="{% if status_filtro == 'aceita' %}true{% else %}false{% endif %}"
+        hx-get="/empresas/vagas-tabela?status=aceita&aba=andamento"
         hx-target="#tabela-vagas"
         hx-swap="innerHTML"
-        class="btn btn-xs {% if status_filtro == 'aceita' %}btn-primary{% else %}btn-outline{% endif %}"
+        hx-on::after-request="definirAba('andamento'); atualizarAbaAtiva(this)"
+        class="btn btn-xs filtro-vaga {% if status_filtro == 'aceita' %}btn-primary{% else %}btn-outline{% endif %}"
       >
         Andamento
       </button>
       <button
-        hx-get="/empresas/vagas-tabela?status=finalizada"
+        role="tab"
+        aria-selected="{% if status_filtro == 'finalizada' %}true{% else %}false{% endif %}"
+        hx-get="/empresas/vagas-tabela?status=finalizada&aba=concluidas"
         hx-target="#tabela-vagas"
         hx-swap="innerHTML"
-        class="btn btn-xs {% if status_filtro == 'finalizada' %}btn-primary{% else %}btn-outline{% endif %}"
+        hx-on::after-request="definirAba('concluidas'); atualizarAbaAtiva(this)"
+        class="btn btn-xs filtro-vaga {% if status_filtro == 'finalizada' %}btn-primary{% else %}btn-outline{% endif %}"
       >
         Concluídas
       </button>
       <button
-        hx-get="/empresas/vagas-tabela?status=cancelada"
+        role="tab"
+        aria-selected="{% if status_filtro == 'cancelada' %}true{% else %}false{% endif %}"
+        hx-get="/empresas/vagas-tabela?status=cancelada&aba=canceladas"
         hx-target="#tabela-vagas"
         hx-swap="innerHTML"
-        class="btn btn-xs {% if status_filtro == 'cancelada' %}btn-primary{% else %}btn-outline{% endif %}"
+        hx-on::after-request="definirAba('canceladas'); atualizarAbaAtiva(this)"
+        class="btn btn-xs filtro-vaga {% if status_filtro == 'cancelada' %}btn-primary{% else %}btn-outline{% endif %}"
       >
         Canceladas
       </button>
@@ -167,6 +182,7 @@
           </tr>
         </thead>
         <tbody id="tabela-vagas" class="divide-y divide-slate-50 scroll-mt-20"
+               data-active-tab="{{ tab_atual }}"
                hx-get="/empresas/vagas-tabela"
                hx-trigger="load, vagaPublicada, vagaAceita from:body"
                hx-indicator="#tabela-loading">
@@ -184,42 +200,100 @@
 <div id="modal-container"></div>
 
 <script>
-function atualizarKPIs() {
-  document.getElementById("ultima-atualizacao").textContent = new Date().toLocaleTimeString("pt-BR");
-  setTimeout(() => {
-    const rows = document.querySelectorAll("#tabela-vagas tr");
-    let abertas = 0, andamento = 0, concluidas = 0, canceladas = 0;
-    rows.forEach(row => {
-      const statusCell = row.querySelector("td:nth-child(5)");
-      if (!statusCell) return;
-      const statusText = statusCell.textContent || "";
-      if (statusText.includes("aberta")) abertas++;
-      else if (statusText.includes("aceita")) andamento++;
-      else if (statusText.includes("finalizada") || statusText.includes("concluída")) concluidas++;
-      else if (statusText.includes("cancelada")) canceladas++;
-    });
-    const countAbertas = document.getElementById("count-abertas");
-    const countAndamento = document.getElementById("count-andamento");
-    const countConcluidas = document.getElementById("count-concluidas");
-    const countCanceladas = document.getElementById("count-canceladas");
-    if (countAbertas) countAbertas.textContent = abertas;
-    if (countAndamento) countAndamento.textContent = andamento;
-    if (countConcluidas) countConcluidas.textContent = concluidas;
-    if (countCanceladas) countCanceladas.textContent = canceladas;
-  }, 300);
-}
+  const ABA_KEY = "rm_empresa_aba";
+  const COOKIE_ABA = "rm_empresa_aba";
+  const STATUS_POR_TAB = { todas: null, abertas: "aberta", andamento: "aceita", concluidas: "finalizada", canceladas: "cancelada" };
 
-document.body.addEventListener("vagaPublicada", function() {
-  atualizarKPIs();
-});
-
-document.body.addEventListener("htmx:afterOnLoad", function(evt) {
-  if (evt.detail.target && evt.detail.target.id === "tabela-vagas") {
-    atualizarKPIs();
+  /* ---------- Persistência da aba ativa ---------- */
+  function lerAbaAtiva() {
+    const el = document.getElementById("tabela-vagas");
+    const attrs = el && el.getAttribute("data-active-tab");
+    if (attrs && STATUS_POR_TAB[attrs] !== undefined) return attrs;
+    try { return sessionStorage.getItem(ABA_KEY) || "abertas"; } catch (_) { return "abertas"; }
   }
-});
 
-atualizarKPIs();
+  function definirAba(tab) {
+    if (!tab || !STATUS_POR_TAB[tab]) return;
+    try { sessionStorage.setItem(ABA_KEY, tab); } catch (_) {}
+    try {
+      document.cookie = COOKIE_ABA + "=" + tab + "; path=/; SameSite=Lax; max-age=" + 60 * 60 * 24 * 30;
+    } catch (_) {}
+    const el = document.getElementById("tabela-vagas");
+    if (el) el.setAttribute("data-active-tab", tab);
+    document.body.setAttribute("data-active-tab", tab);
+  }
+
+  /* Garante que a aba salvo no cookie/session seja refletida no HTML ao carregar */
+  (function () {
+    const tab = lerAbaAtiva();
+    const el = document.getElementById("tabela-vagas");
+    if (el) el.setAttribute("data-active-tab", tab);
+    document.body.setAttribute("data-active-tab", tab);
+  })();
+
+  /* Sincroniza aria-selected / classe ativa nos botões de filtro com a aba atual */
+  function atualizarAbaAtiva(btn) {
+    document.querySelectorAll('[role="tab"].filtro-vaga').forEach(function (b) {
+      b.setAttribute("aria-selected", "false");
+      b.classList.remove("btn-primary");
+      b.classList.add("btn-outline");
+    });
+    if (btn) {
+      btn.setAttribute("aria-selected", "true");
+      btn.classList.remove("btn-outline");
+      btn.classList.add("btn-primary");
+    }
+  }
+
+  /* Preserva a aba em toda requisição HTMX de vagas-tabela (excluir/editar/publicar etc.).
+     Não sobrescreve um ?aba= já presente na URL (ex.: botões de filtro). */
+  document.body.addEventListener("htmx:configRequest", function (evt) {
+    try {
+      const cfg = evt.detail.requestConfig || {};
+      if (!cfg.path) return;
+      const isTabela = cfg.path.indexOf("/empresas/vagas-tabela") === 0;
+      if (!isTabela) return;
+      const url = new URL(cfg.path, window.location.origin);
+      if (!url.searchParams.has("aba")) {
+        const aba = lerAbaAtiva();
+        if (aba && aba !== "abertas") {
+          url.searchParams.set("aba", aba);
+        } else {
+          url.searchParams.delete("aba");
+        }
+      }
+      cfg.path = url.pathname + url.search;
+    } catch (_) {}
+  });
+
+  /* ---------- KPIs via API (sem trocar a aba nem resetar scroll) ---------- */
+  async function atualizarKPIs() {
+    try {
+      const resp = await fetch("/empresas/api/kpis", { headers: { Accept: "application/json" } });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const elA = document.getElementById("count-abertas");
+      const elD = document.getElementById("count-andamento");
+      const elC = document.getElementById("count-concluidas");
+      const elX = document.getElementById("count-canceladas");
+      if (elA) elA.textContent = data.abertas != null ? data.abertas : 0;
+      if (elD) elD.textContent = data.andamento != null ? data.andamento : 0;
+      if (elC) elC.textContent = data.concluidas != null ? data.concluidas : 0;
+      if (elX) elX.textContent = data.canceladas != null ? data.canceladas : 0;
+    } catch (_) {}
+    const now = document.getElementById("ultima-atualizacao");
+    if (now) now.textContent = new Date().toLocaleTimeString("pt-BR");
+  }
+
+  document.body.addEventListener("vagaPublicada", atualizarKPIs);
+  document.body.addEventListener("vagaAceita", atualizarKPIs);
+  document.body.addEventListener("htmx:afterOnLoad", function (evt) {
+    if (evt.detail.target && evt.detail.target.id === "tabela-vagas") {
+      atualizarKPIs();
+    }
+  });
+
+  atualizarKPIs();
 </script>
 {% endblock %}
 

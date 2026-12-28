@@ -132,23 +132,6 @@
       opacity: 1;
     }
 
-    /* Transicoes por item (linhas de tabela) - sem piscar a tela inteira */
-    .tr-fade-in {
-      animation: trFadeIn 0.3s ease-out forwards;
-    }
-    .tr-fade-out {
-      animation: trFadeOut 0.2s ease-in forwards;
-    }
-
-    @keyframes trFadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    @keyframes trFadeOut {
-      to { opacity: 0; transform: translateY(-8px); }
-    }
-
     @keyframes fadeIn {
       from { opacity: 0; }
       to { opacity: 1; }
@@ -208,25 +191,16 @@
       lucide.createIcons(event.detail.elt);
     });
 
-    /* HTMX: fade-out nas linhas antigas antes de trocar o conteudo da tabela */
+    /* HTMX: diff por id nas trocas da tabela de vagas (sem piscar a tabela inteira).
+       Aplica fade-out só na linha removida e atualiza apenas o item alterado. */
     document.addEventListener("htmx:beforeSwap", (event) => {
       const target = event.detail.target;
-      if (target && target.id === "tabela-vagas") {
-        target.querySelectorAll("tr").forEach((row) => {
-          row.classList.add("tr-fade-out");
-        });
-      }
-    });
-
-    /* HTMX: fade-in apenas nas novas linhas apos a troca (item-level, sem piscar a tela inteira) */
-    document.addEventListener("htmx:afterSwap", (event) => {
-      const target = event.detail.elt;
-      if (target && target.id === "tabela-vagas") {
-        const newRows = target.querySelectorAll("tr");
-        newRows.forEach((row, idx) => {
-          row.classList.add("tr-fade-in");
-          setTimeout(() => row.classList.remove("tr-fade-in"), 300 + idx * 50);
-        });
+      if (target && target.id === "tabela-vagas" && window.RMDiffVagas) {
+        const serverResponse = event.detail.serverResponse || "";
+        if (serverResponse.trim()) {
+          window.RMDiffVagas.aplicarDiffVagas(target, serverResponse);
+        }
+        event.detail.shouldSwap = false; // o diff gerencia o DOM manualmente
       }
     });
   </script>

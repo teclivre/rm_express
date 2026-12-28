@@ -142,7 +142,15 @@ def login_admin(
     usuario = db.query(Usuario).filter(Usuario.email == email.strip(), Usuario.ativo == True).first()  # noqa: E712
     roles_gestao = [RoleUsuario.super_admin, RoleUsuario.operacional, RoleUsuario.financeiro, RoleUsuario.comercial]
 
+    is_htmx = request.headers.get("hx-request") == "true"
+
     if not usuario or not verify_password(senha, usuario.senha_hash):
+        if is_htmx:
+            return templates.TemplateResponse(
+                request=request,
+                name="partials/login_admin_form.html",
+                context={"request": request, "erro_msg": "E-mail ou senha incorretos."},
+            )
         return templates.TemplateResponse(
             request=request,
             name="login_admin.html",
@@ -150,6 +158,12 @@ def login_admin(
         )
 
     if usuario.role not in roles_gestao:
+        if is_htmx:
+            return templates.TemplateResponse(
+                request=request,
+                name="partials/login_admin_form.html",
+                context={"request": request, "erro_msg": f"Esta conta é de {usuario.role.value}. Acesse o portal correspondente em /login."},
+            )
         return templates.TemplateResponse(
             request=request,
             name="login_admin.html",

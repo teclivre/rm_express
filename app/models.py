@@ -125,6 +125,14 @@ class Vaga(Base):
     profissional: Mapped[Optional["Profissional"]] = relationship()
     checkins: Mapped[list["Checkin"]] = relationship(back_populates="vaga")
 
+    # --- Snapshot de precificação (auditoria da publicação) ---
+    pricing_version: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)           # versão da regra usada
+    breakdown_snapshot: Mapped[Optional[str]] = mapped_column(Text, nullable=True)            # JSON do breakdown completo
+    comissao_percentual: Mapped[Optional[float]] = mapped_column(Float, nullable=True)          # % de comissão aplicada
+    valor_comissao: Mapped[Optional[float]] = mapped_column(Float, nullable=True)               # valor da comissão em R$
+    valor_profissional: Mapped[Optional[float]] = mapped_column(Float, nullable=True)           # valor líquido ao profissional
+    valor_total_empresa: Mapped[Optional[float]] = mapped_column(Float, nullable=True)          # valor total cobrado da empresa
+
 
 class RegraPrecificacao(Base):
     __tablename__ = "regras_precificacao"
@@ -135,8 +143,34 @@ class RegraPrecificacao(Base):
     valor_base_padrao: Mapped[float] = mapped_column(Float, default=150.00, nullable=False)
     multiplicador_min: Mapped[float] = mapped_column(Float, default=0.85, nullable=False)
     multiplicador_max: Mapped[float] = mapped_column(Float, default=1.80, nullable=False)
+    # --- Configurabilidade de precificação ---
+    multiplicador_override: Mapped[Optional[float]] = mapped_column(Float, nullable=True)  # override clampado entre min/max
+    comissao_base: Mapped[float] = mapped_column(Float, default=0.15, nullable=False)   # comissão padrão da plataforma
+    comissao_min: Mapped[float] = mapped_column(Float, default=0.05, nullable=False)    # piso de comissão (5%)
+    comissao_max: Mapped[float] = mapped_column(Float, default=0.40, nullable=False)    # teto de comissão (40%)
+    pricing_version: Mapped[str] = mapped_column(String(20), default="1.0.0", nullable=False)
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+class PromocaoPrecificacao(Base):
+    """
+    Regras de promoção ativas/agendadas para precificação.
+    Aplica desconto percentual sobre o valor e redução proporcional da comissão da plataforma.
+    Pode ser restrita por função, cidade, janela de datas ou cupom/campanha.
+    """
+    __tablename__ = "promocoes_precificacao"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    codigo_cupom: Mapped[Optional[str]] = mapped_column(String(50), unique=True, nullable=True, index=True)  # cupom/campanha (null = vale para todos da janela)
+    funcao: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, index=True)  # null = todas as funções
+    cidade: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, index=True)   # null = todas as cidades
+    data_inicio: Mapped[Optional[date]] = mapped_column(Date, nullable=True)               # janela de datas
+    data_fim: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    desconto_percentual: Mapped[float] = mapped_column(Float, default=0.10, nullable=False)  # desconto aplicado (cap 30%)
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    pricing_version: Mapped[str] = mapped_column(String(20), default="1.0.0", nullable=False)
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
 class Checkin(Base):

@@ -41,6 +41,20 @@ def migrar_schema_sqlite(engine):
             "quantidade_diarias": "INTEGER",
             "data_inicial": "DATE",
             "data_final": "DATE",
+            # Snapshot de precificação (auditoria)
+            "pricing_version": "VARCHAR(20)",
+            "breakdown_snapshot": "TEXT",
+            "comissao_percentual": "FLOAT",
+            "valor_comissao": "FLOAT",
+            "valor_profissional": "FLOAT",
+            "valor_total_empresa": "FLOAT",
+        },
+        "regras_precificacao": {
+            "multiplicador_override": "FLOAT",
+            "comissao_base": "FLOAT DEFAULT 0.15",
+            "comissao_min": "FLOAT DEFAULT 0.05",
+            "comissao_max": "FLOAT DEFAULT 0.40",
+            "pricing_version": "VARCHAR(20) DEFAULT '1.0.0'",
         },
         "empresas": {
             "cep": "VARCHAR(10)",
