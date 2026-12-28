@@ -431,6 +431,17 @@
   });
 
   atualizarKPIs();
+
+  // ============================================
+  // RELÓGIO DINÂMICO - atualiza a cada segundo
+  // Independente do HTMX/polling, nunca para
+  // ============================================
+  function atualizarRelogio() {
+    const el = document.getElementById("ultima-atualizacao-vagas");
+    if (el) el.textContent = new Date().toLocaleTimeString("pt-BR");
+  }
+  setInterval(atualizarRelogio, 1000);
+  atualizarRelogio();
 </script>
 
 <script>
