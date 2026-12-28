@@ -155,9 +155,7 @@
              hx-trigger="load, every 5s, vagaAceita from:body"
              hx-swap="innerHTML"
              hx-indicator="#lista-vagas-loading"
-             hx-on::beforeSwap="diffTableRows('lista-vagas', event)"
-             hx-on::after-request="if(event.detail.xhr.status == 303 || event.detail.xhr.status == 401 || event.detail.xhr.status == 403) { this.removeAttribute('hx-trigger'); }"
-             hx-on::after-request="atualizarKPIs()">
+             hx-on::after-request="if(event.detail.xhr.status == 303 || event.detail.xhr.status == 401 || event.detail.xhr.status == 403) { this.removeAttribute('hx-trigger'); } atualizarKPIs()">
           <div id="lista-vagas-loading" class="htmx-indicator flex justify-center py-8 hidden">
             <div class="loading loading-spinner loading-md text-accent"></div>
           </div>
@@ -200,7 +198,6 @@
              hx-get="/profissionais/diarias-partial"
              hx-trigger="load, vagaAceita from:body, vagaCancelada from:body"
              hx-swap="innerHTML"
-             hx-on::beforeSwap="diffTableRows('minhas-diarias', event)"
              hx-on::after-request="atualizarKPIs()">
           <tr>
             <td colspan="7" class="px-4 py-12 text-center text-slate-400 text-sm">
@@ -259,132 +256,6 @@
 </div>
 
 <script>
-  // ============================================
-  // DIFF POR ID - atualização cirúrgica das tabelas de vagas
-  // Mantém linhas existentes estáticas, anima apenas as novas
-  // ============================================
-  let vagasVistas = new Set();
-
-  function diffTableRows(targetId, event) {
-    // Impede o swap padrão do HTMX (innerHTML) que causaria piscar
-    if (event && event.detail) {
-      event.detail.shouldSwap = false;
-    }
-
-    const target = document.getElementById(targetId);
-    if (!target) return;
-
-    const xhr = event && event.detail && event.detail.xhr;
-    if (!xhr || !xhr.responseText) return;
-
-    const newHtml = xhr.responseText.trim();
-    if (!newHtml) return;
-
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(newHtml, "text/html");
-
-    // Coletar IDs já presentes na tela
-    const existingRows = target.querySelectorAll("[data-vaga-id]");
-    const existingIds = new Set();
-    existingRows.forEach((row) => existingIds.add(row.getAttribute("data-vaga-id")));
-
-    // Parsear novas linhas do response
-    const newRows = doc.querySelectorAll("[data-vaga-id]");
-    const newIds = new Set();
-
-    newRows.forEach((row) => {
-      const id = row.getAttribute("data-vaga-id");
-      newIds.add(id);
-
-      if (existingIds.has(id)) {
-        // Linha já existe - mantém o nó DOM existente (não substitui)
-        row.remove(); // remove do documento parseado para não entrar no HTML de retorno
-      } else {
-        // Linha nova - adicionar classe de animação
-        row.classList.add("vaga-row--entering");
-        setTimeout(() => {
-          row.classList.remove("vaga-row--entering");
-        }, 220);
-
-        // Rastrear para notificação de nova vaga
-        const idNum = parseInt(id);
-        if (!isNaN(idNum) && !vagasVistas.has(idNum)) {
-          vagasVistas.add(idNum);
-          const vagaData = extrairDadosVagaFromElement(row);
-          if (vagaData) {
-            mostrarPopupNovaVaga(idNum, vagaData);
-          }
-        }
-      }
-    });
-
-    // Remover linhas que não estão mais no response (aceitas/canceladas)
-    existingRows.forEach((row) => {
-      const id = row.getAttribute("data-vaga-id");
-      if (!newIds.has(id)) {
-        row.remove();
-      }
-    });
-
-    // Inserir novas linhas no início do tbody (novas vagas aparecem primeiro)
-    const newRowsHtml = Array.from(newRows)
-      .filter((row) => !existingIds.has(row.getAttribute("data-vaga-id")))
-      .map((row) => row.outerHTML)
-      .join("");
-
-    if (newRowsHtml) {
-      // Limpar estado vazio se houver
-      const emptyRow = target.querySelector('tr:not([data-vaga-id])');
-      if (emptyRow) emptyRow.remove();
-
-      const firstChild = target.firstElementChild;
-      if (firstChild) {
-        firstChild.insertAdjacentHTML("beforebegin", newRowsHtml);
-      } else {
-        target.insertAdjacentHTML("beforeend", newRowsHtml);
-      }
-
-      // Re-render ícones Lucide nas novas linhas
-      if (window.lucide && typeof window.lucide.createIcons === "function") {
-        window.lucide.createIcons(target);
-      }
-    }
-
-    // Atualizar KPIs após diff
-    atualizarKPIs();
-  }
-
-  function extrairDadosVagaFromElement(rowEl) {
-    try {
-      const titulo = rowEl.getAttribute("data-vaga-titulo") || "Nova Vaga";
-      const local = rowEl.getAttribute("data-vaga-local") || "";
-      const datasStr = rowEl.getAttribute("data-vaga-datas") || "";
-      const valorTotal = rowEl.getAttribute("data-vaga-valor-total") || "0";
-      const valorMedia = rowEl.getAttribute("data-vaga-valor-media") || "0";
-      const quantidade = rowEl.getAttribute("data-vaga-quantidade") || "1";
-
-      const datas = datasStr ? datasStr.split(" | ").filter(Boolean) : [];
-      let valorExibicao;
-      if (datas.length > 1) {
-        valorExibicao = `R$ ${valorTotal} (pacote ${datas.length} dias)`;
-      } else {
-        valorExibicao = `R$ ${valorMedia}`;
-      }
-
-      return {
-        titulo,
-        valor: valorExibicao,
-        local,
-        data: datas.length > 0 ? datas.join(" · ") : "",
-        valorTotal: parseFloat(valorTotal) || 0,
-        valorMedia: parseFloat(valorMedia) || 0,
-        quantidade: parseInt(quantidade) || 1,
-      };
-    } catch (e) {
-      return null;
-    }
-  }
-
   // ============================================
   // POPUP DE NOTIFICAÇÃO DE NOVA VAGA
   // ============================================
@@ -511,6 +382,46 @@
     if (countCanceladas) countCanceladas.textContent = canceladas;
   }
 
+  // Rastrear vagas já vistas para notificação de novas vagas (apenas polling)
+  let vagasVistas = new Set();
+
+  document.body.addEventListener("htmx:afterSwap", function (evt) {
+    const target = evt.detail.target;
+    if (!target) return;
+
+    // Aplicar animação de entrada apenas nos cards recém-adicionados
+    if (target.id === "lista-vagas" || target.id === "minhas-diarias") {
+      const newCards = target.querySelectorAll(".vaga-row--entering");
+      newCards.forEach((card) => {
+        card.classList.add("animate-in", "fade-in", "slide-up");
+        setTimeout(() => {
+          card.classList.remove("animate-in", "fade-in", "slide-up");
+        }, 220);
+      });
+
+      // Detectar vagas novas no polling de vagas-partial
+      if (target.id === "lista-vagas") {
+        const rows = target.querySelectorAll("[data-vaga-id]");
+        rows.forEach((row) => {
+          const id = row.getAttribute("data-vaga-id");
+          const idNum = parseInt(id);
+          if (!isNaN(idNum) && !vagasVistas.has(idNum)) {
+            vagasVistas.add(idNum);
+            const vagaData = {
+              titulo: row.getAttribute("data-vaga-titulo") || "Nova Vaga",
+              local: row.getAttribute("data-vaga-local") || "",
+              valor: row.querySelector("td:last-child")?.textContent || "",
+              data: row.getAttribute("data-vaga-datas") || "",
+            };
+            mostrarPopupNovaVaga(idNum, vagaData);
+          }
+        });
+      }
+
+      atualizarKPIs();
+    }
+  });
+
   document.body.addEventListener("vagaAceita", function () {
     atualizarKPIs();
   });
@@ -523,19 +434,82 @@
 </script>
 
 <script>
+  // ============================================
+  // Desabilitar botao Aceitar no clique (fallback HTMX 1.x)
+  // HTMX 1.9.10 nao suporta hx-on::, entao usamos listener vanilla
+  // ============================================
+  document.body.addEventListener("click", function (evt) {
+    const btn = evt.target.closest("[data-accept-btn]");
+    if (!btn) return;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.classList.add("opacity-50", "pointer-events-none");
+  });
+
+  document.body.addEventListener("htmx:afterRequest", function (evt) {
+    const elt = evt.detail.elt;
+    if (!elt) return;
+    // Reabilitar botoes Aceitar dentro do alvo da requisicao
+    const buttons = elt.querySelectorAll ? elt.querySelectorAll("[data-accept-btn]") : [];
+    buttons.forEach((btn) => {
+      btn.disabled = false;
+      btn.classList.remove("opacity-50", "pointer-events-none");
+    });
+    // Tambem reabilitar o proprio elemento se for um botao
+    if (elt.matches && elt.matches("[data-accept-btn]")) {
+      elt.disabled = false;
+      elt.classList.remove("opacity-50", "pointer-events-none");
+    }
+  });
+</script>
+
+<script>
   document.body.addEventListener("htmx:responseError", function (evt) {
     let msg = "Não foi possível realizar esta ação.";
     try {
       const resp = JSON.parse(evt.detail.xhr.responseText);
       if (resp.detail) msg = resp.detail;
-    } catch (e) {}
+    } catch (e) {
+      msg = evt.detail.xhr.responseText || msg;
+    }
 
-    const errText = document.getElementById("texto-erro");
-    const errBox = document.getElementById("mensagem-erro");
-    if (errText && errBox) {
-      errText.textContent = msg;
-      errBox.classList.remove("hidden");
-      setTimeout(() => errBox.classList.add("hidden"), 7000);
+    // Exibir erro via toast (se existir) ou alert
+    const container = document.getElementById("toast-container");
+    if (container) {
+      // Criar toast simples de erro
+      const toast = document.createElement("div");
+      toast.className = "toast toast-error";
+      toast.setAttribute("role", "alert");
+      toast.style.position = "fixed";
+      toast.style.top = "100px";
+      toast.style.right = "1rem";
+      toast.style.zIndex = "1000";
+      toast.style.background = "#ffffff";
+      toast.style.border = "1px solid #ef4444";
+      toast.style.borderRadius = "16px";
+      toast.style.padding = "1rem";
+      toast.style.boxShadow = "0 10px 25px -5px rgba(0, 0, 0, 0.1)";
+      toast.style.maxWidth = "420px";
+      toast.innerHTML = `
+        <div style="display:flex; align-items:flex-start; gap:0.75rem">
+          <div style="flex-shrink:0; width:1.25rem; height:1.25rem; color:#ef4444">
+            <i data-lucide="circle-alert" class="w-5 h-5"></i>
+          </div>
+          <div style="flex:1; min-width:0">
+            <h4 style="font-size:0.875rem; font-weight:600; color:#0f172a; margin:0 0 0.25rem">Erro ${evt.detail.xhr.status}</h4>
+            <p style="font-size:0.8125rem; color:#64748b; margin:0; line-height:1.4">${msg}</p>
+          </div>
+          <button style="flex-shrink:0; width:1.75rem; height:1.75rem; border-radius:10px; border:none; background:#f1f5f9; color:#64748b; font-size:1.25rem; font-weight:600; cursor:pointer; margin-left:0.5rem">×</button>
+        </div>
+      `;
+      container.appendChild(toast);
+      if (window.lucide && typeof window.lucide.createIcons === "function") {
+        window.lucide.createIcons(toast);
+      }
+      setTimeout(() => toast.remove(), 7000);
+      toast.querySelector("button").onclick = () => toast.remove();
+    } else {
+      alert(msg);
     }
   });
 

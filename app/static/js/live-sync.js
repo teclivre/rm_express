@@ -174,11 +174,13 @@
         } else if (window.htmx) {
           const elt = document.getElementById(t.key);
           if (elt) {
-            window.htmx.ajax("GET", t.url, {
-              target: "#" + t.key,
-              swap: "innerHTML",
-              headers: { "If-None-Match": t.lastEtag || "" },
-            });
+            // Usa o HTML ja obtido pelo fetch acima para evitar requisicao duplicada
+            // com If-None-Match que retornaria 304 e limparia o alvo via HTMX.
+            elt.innerHTML = html;
+            // Re-processa atributos HTMX no novo conteudo
+            try { if (window.htmx.process) window.htmx.process(elt); } catch (_) {}
+            // Re-renderiza icones Lucide nas novas linhas
+            try { if (window.lucide && typeof window.lucide.createIcons === "function") window.lucide.createIcons(elt); } catch (_) {}
           }
         }
       })
